@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="WebAPI-Generator" version="24.7.17" type="device">
+  <diagram id="arch-uml-component" name="1. Kiến trúc Thành phần Đa tầng (Client – Server – Data)">
+    <mxGraphModel dx="1600" dy="950" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1980" pageHeight="1160" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="w1_legend" value="&lt;b&gt;TAB 1: CHÚ GIẢI KÝ PHÁP KIẾN TRÚC THÀNH PHẦN ĐA TẦNG WEB &amp;amp; REST API (CLIENT – SERVER – DATA TIER) — HỆ THỐNG ĐẶT VÉ MÁY BAY NỘI ĐỊA (VINAFLY)&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Đường nét liền có mũi tên (───▶ / ───&amp;gt;):&lt;/b&gt; Luồng gọi HTTP REST / Truy vấn dữ liệu chính thức giữa các tầng hoặc luồng điều hướng tuần tự (1 → 2 → 3 → 4 → 5) trong Pipeline&lt;br/&gt;• &lt;b&gt;Đường nét đứt có mũi tên hở (- - -→):&lt;/b&gt; Quan hệ phụ thuộc (Dependency) đọc/ghi bộ nhớ trình duyệt, kiểm tra bộ nhớ đệm Redis, gọi dịch vụ lưu trữ đám mây / cổng thanh toán hoặc bắt ngoại lệ tập trung" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#475569;strokeWidth=1.5;align=left;verticalAlign=top;spacingLeft=16;spacingTop=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1880" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="n_client" value="Tầng Trình duyệt Khách (Client Tier) — Angular 22 SPA (Standalone + Signals)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;fillColor=#eff6ff;strokeColor=#1d4ed8;strokeWidth=2;verticalAlign=top;fontStyle=1;fontSize=12;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="115" width="480" height="980" as="geometry" />
+        </mxCell>
+        <mxCell id="c_portals" value="3 Phân khu Giao diện theo Vai trò&#xa;(Public &amp; Customer Portal · Staff Portal · Admin Portal)&#xa;+ Khung bố cục ClientLayout &amp; AdminLayout" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1d4ed8;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="85" y="175" width="390" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_guards" value="Bộ Định tuyến &amp; Chốt chặn Tuyến đường (Route Guards)&#xa;(authGuard · staffGuard · adminGuard · Phân quyền theo Permission)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1d4ed8;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="85" y="305" width="390" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_features" value="Các Phân hệ Nghiệp vụ Nạp trễ (Lazy-loaded Feature Pages)&#xa;(Tìm chuyến · Đặt vé · Sơ đồ ghế 3-3 · 14 Màn Quản trị · Dashboard)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1d4ed8;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="85" y="435" width="390" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_shared" value="Hệ thống Thành phần UI Dùng chung (Shared UI Design System)&#xa;(Khung bảng CRUD · StatusBadge · SkeletonBlock · SanitizeService)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1d4ed8;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="85" y="565" width="390" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_fe_svc" value="Tầng Dịch vụ Giao tiếp Miền (Angular Domain HTTP Services)&#xa;(BaseCrudService · AuthService · FlightService · BookingService...)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#1e40af;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="85" y="695" width="390" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_http" value="Bộ khách HTTP &amp; Chuỗi Đánh chặn (HttpClient &amp; Interceptors)&#xa;(auth.interceptor [Gắn Bearer JWT &amp; Bắt lỗi 401/1002])" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#1e40af;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="85" y="825" width="390" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_storage" value="Bộ nhớ Trình duyệt (localStorage)&#xa;Lưu trữ fb_access_token, fb_refresh_token &amp; fb_current_user" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=14;fillColor=#f8fafc;strokeColor=#64748b;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="85" y="955" width="390" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="if_rest" value="Hợp đồng Giao tiếp&#xa;RESTful JSON API&#xa;(/api/* qua HTTP/HTTPS)&#xa;────────────────&#xa;Header: Bearer JWT (HS256)&#xa;Envelope chuẩn (snake_case):&#xa;{code, message, data}&#xa;&amp; PageData {items, pagination}" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#b45309;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="580" y="465" width="190" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="n_server" value="Tầng Máy chủ Ứng dụng (Application Tier) — Spring Boot 4.1.1 REST API (Java 17)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;fillColor=#f0fdf4;strokeColor=#15803d;strokeWidth=2;verticalAlign=top;fontStyle=1;fontSize=12;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="830" y="115" width="560" height="980" as="geometry" />
+        </mxCell>
+        <mxCell id="c_mw" value="Bộ Định tuyến 3 Vùng API (/api/public/** · /api/** · /api/admin/**)&#xa;&amp; Chuỗi Bộ lọc SecurityFilterChain (CustomJwtDecoder → JwtConverter)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#15803d;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="875" y="175" width="470" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_req" value="Tầng Kiểm tra Dữ liệu Đầu vào &amp; Chống XSS (Validation Layer)&#xa;(Bean Validation @Valid trên 32 Request DTO · HtmlSanitizer jsoup)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#15803d;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="875" y="305" width="470" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_ctrl" value="Tầng Điều phối REST API (40 Controllers &amp; BaseCrudController)&#xa;&amp; Tầng Chuẩn hóa Đầu ra (34 Response DTO · ApiResponse&lt;T&gt;)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#15803d;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="875" y="435" width="470" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_pol" value="Tầng Phân quyền Phương thức &amp; Chủ sở hữu (RBAC &amp; Anti-IDOR)&#xa;(@PreAuthorize(&quot;hasAuthority(...)&quot;) · Kiểm tra user_id chủ sở hữu)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#166534;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="875" y="565" width="470" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_svc" value="Tầng Xử lý Nghiệp vụ Miền &amp; Giao dịch (27 Services &amp; BaseCrudService)&#xa;(Tính giá 4 bước · Giữ ghế 15p · MapStruct Mappers Entity ⇄ DTO)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#15803d;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="875" y="695" width="470" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_orm" value="Tầng Truy cập CSDL &amp; Thực thể (30 JPA &amp; 4 Redis Repositories)&#xa;(30 Hibernate Entities · FetchType.LAZY · Khóa lạc quan @Version)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#166534;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="875" y="825" width="470" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_exc" value="Bộ Xử lý Ngoại lệ Nghiệp vụ Tập trung (AppException &amp; ExceptionHandler)&#xa;(Chuẩn hóa mã lỗi 1001 · 1002 · 1003 · 1004 · 1005 · 1006 · 1007 · 1008 · 9999)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#fff1f2;strokeColor=#be123c;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="875" y="955" width="470" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n_data" value="Tầng Lưu trữ Dữ liệu &amp; Dịch vụ Đám mây (Data &amp; Cloud Tier)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;fillColor=#fff7ed;strokeColor=#c2410c;strokeWidth=2;verticalAlign=top;fontStyle=1;fontSize=12;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="1480" y="115" width="440" height="980" as="geometry" />
+        </mxCell>
+        <mxCell id="db_main" value="Cơ sở dữ liệu PostgreSQL 18.6&#xa;(Cloud Aiven / Docker · TIMESTAMPTZ)&#xa;────────────────────&#xa;• 34 Bảng nghiệp vụ (5 phân hệ A, B, C, D, F)&#xa;• Quản lý lược đồ qua Flyway V1–V18&#xa;• Chống chồng lấn giá bằng btree_gist&#xa;• Partial Unique Index chống trùng ghế&#xa;• 45 Quan hệ Khóa ngoại (FK)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#ffffff;strokeColor=#c2410c;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1540" y="175" width="320" height="225" as="geometry" />
+        </mxCell>
+        <mxCell id="redis_store" value="Bộ nhớ đệm Redis 7.2 (Port 6379)&#xa;(In-Memory Auth &amp; Concurrency Store)&#xa;────────────────────&#xa;• InvalidatedToken (Blacklist Access Token)&#xa;• RefreshToken (Whitelist xoay vòng phiên)&#xa;• CachedAuthorities (Cache quyền RBAC)&#xa;• Distributed Lock giữ ghế tạm 15 phút" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#ffffff;strokeColor=#d97706;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1540" y="445" width="320" height="195" as="geometry" />
+        </mxCell>
+        <mxCell id="cloud_api" value="Dịch vụ Đám mây Cloudinary API&#xa;(Lưu trữ &amp; Phân phối Ảnh đại diện, Logo hãng,&#xa;Ảnh thành phố, Banner qua HTTPS CDN)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0284c7;strokeWidth=2;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="1540" y="685" width="320" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="gw_api" value="Cổng Thanh toán &amp; Thư điện tử Ngoài&#xa;(VNPay Sandbox [HMAC-SHA512] · payOS VietQR&#xa;[HMAC-SHA256 Webhook] · SMTP Mail Server)" style="shape=module;align=center;spacingLeft=16;verticalAlign=middle;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e22ce;strokeWidth=2;fontSize=11;fontStyle=1;jettyWidth=10;jettyHeight=6;" vertex="1" parent="1">
+          <mxGeometry x="1540" y="835" width="320" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="a_fe1" value="1. Điều hướng tuyến &amp; kiểm tra quyền vào trang" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#1d4ed8;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_portals" target="c_guards">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_fe2" value="2. Cho phép nạp trang nghiệp vụ (Lazy Load)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#1d4ed8;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_guards" target="c_features">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_fe3" value="3. Kết xuất &amp; nhận sự kiện từ Component UI dùng chung" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#1d4ed8;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_features" target="c_shared">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_fe4" value="4. Gọi phương thức dịch vụ theo miền nghiệp vụ" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#1d4ed8;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_shared" target="c_fe_svc">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_fe5" value="5. Tạo yêu cầu HTTP qua HttpClient" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#1d4ed8;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_fe_svc" target="c_http">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_fe6" value="Đọc/ghi Bearer JWT &amp; thông tin phiên" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#475569;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_http" target="c_storage">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_bus1" value="Gửi HTTP Request (JSON + Bearer JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#b45309;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_http" target="if_rest">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="545" y="865"/><mxPoint x="545" y="555"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="a_bus2" value="Chuyển tiếp Request &amp; Nhận ApiResponse&lt;T&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#15803d;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="if_rest" target="c_mw">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="800" y="555"/><mxPoint x="800" y="215"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="a_be1" value="1. Xác thực chữ ký HS256, kiểm tra Blacklist &amp; nạp quyền Redis" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#15803d;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_mw" target="c_req">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_be2" value="2. Dữ liệu hợp lệ (@Valid DTO &amp; jsoup) chuyển vào Controller" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#15803d;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_req" target="c_ctrl">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_be3" value="3. Kiểm tra @PreAuthorize &amp; quyền sở hữu đối tượng (Chống IDOR)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#15803d;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_ctrl" target="c_pol">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_be4" value="4. Ủy quyền thực thi nghiệp vụ, mở @Transactional &amp; MapStruct" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#15803d;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_pol" target="c_svc">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_be5" value="5. Truy vấn JPA, cập nhật nguyên tử @Version &amp; lưu thực thể" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#15803d;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_svc" target="c_orm">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_be6" value="Bắt ngoại lệ AppException &amp; kết xuất ApiResponse lỗi chuẩn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#be123c;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_orm" target="c_exc">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_db1" value="Truy vấn SQL &amp; Giao dịch ACID qua HikariCP / Hibernate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=1.0;exitY=0.3;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#c2410c;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_orm" target="db_main">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1425" y="849"/><mxPoint x="1425" y="287"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="a_rd1" value="Kiểm tra Token, Cache RBAC &amp; Khóa giữ ghế SET NX EX" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;exitX=1.0;exitY=0.7;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#d97706;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_orm" target="redis_store">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1450" y="881"/><mxPoint x="1450" y="542"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="a_cl1" value="Tải lên / Xóa file ảnh qua HTTPS REST" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;exitX=1.0;exitY=0.35;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#0284c7;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_svc" target="cloud_api">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_gw1" value="Tạo link thanh toán, xác thực Webhook &amp; gửi Email" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;exitX=1.0;exitY=0.75;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#7e22ce;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_svc" target="gw_api">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1465" y="755"/><mxPoint x="1465" y="892"/></Array></mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="arch-pipeline" name="2. Luồng Xử lý Request &amp; Phân quyền Đa lớp">
+    <mxGraphModel dx="1600" dy="950" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1780" pageHeight="800" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="w2_legend" value="&lt;b&gt;TAB 2: CHÚ GIẢI KÝ PHÁP LUỒNG XỬ LÝ REQUEST &amp;amp; CƠ CHẾ PHÂN QUYỀN ĐA LỚP (SLIM JWT + REDIS RBAC + @PREAUTHORIZE + ANTI-IDOR)&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Đường nét liền có mũi tên đặc (───▶):&lt;/b&gt; Luồng xử lý hợp lệ đi qua từng chốt kiểm soát từ Angular Frontend xuống Domain Service và trả về ApiResponse&amp;lt;T&amp;gt; JSON Envelope&lt;br/&gt;• &lt;b&gt;Đường nét đứt màu đỏ (- - -→):&lt;/b&gt; Luồng từ chối / ném ngoại lệ khi vi phạm xác thực (1002/1008), thiếu quyền RBAC (1003), lỗi dữ liệu đầu vào (1001) hoặc vi phạm quy tắc nghiệp vụ (1004/1005/1006)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#475569;strokeWidth=1.5;align=left;verticalAlign=top;spacingLeft=16;spacingTop=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1680" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="p_fe" value="1. Angular 22 SPA&#xa;Gửi HTTP Request kèm Header&#xa;Authorization: Bearer {access_token}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#1d4ed8;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="255" width="235" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p_m1" value="2. CustomJwtDecoder&#xa;&amp; Redis InvalidatedToken&#xa;(Xác minh chữ ký HS256 &amp; Blacklist)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#15803d;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="380" y="255" width="235" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p_m2" value="3. Phân quyền Lớp 1:&#xa;Phân vùng URL &amp; JwtConverter&#xa;(Nạp quyền từ Redis CachedAuthorities)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="720" y="255" width="235" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p_req" value="4. Bean Validation (@Valid DTO)&#xa;&amp; REST Controller&#xa;(Kiểm tra định dạng &amp; Lọc XSS jsoup)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#15803d;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="255" width="235" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p_pol" value="5. Phân quyền Lớp 2:&#xa;@PreAuthorize(&quot;hasAuthority&quot;)&#xa;&amp; Kiểm tra Chủ sở hữu (Chống IDOR)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="255" width="245" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p_svc" value="6. Domain Service &amp; ACID Transaction&#xa;• Khóa giữ ghế 3 lớp (Redis + @Version + Unique)&#xa;• Tính giá 4 bước (Price Snapshot bất biến)&#xa;• Ánh xạ MapStruct Entity ⇄ Response DTO" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1390" y="455" width="265" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="p_res" value="7. ApiResponse&lt;T&gt; JSON Envelope&#xa;{ code: 1000, message: &quot;Thành công&quot;, data }" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#1d4ed8;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="710" y="465" width="270" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="e_401" value="HTTP 401 Mã 1002 UNAUTHENTICATED&#xa;HTTP 403 Mã 1008 ACCOUNT_INACTIVE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe4e6;strokeColor=#be123c;strokeWidth=1.5;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="380" y="465" width="235" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="e_403a" value="HTTP 403 Mã 1003 ACCESS_DENIED&#xa;(Không đủ quyền vào vùng /api/admin/**)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe4e6;strokeColor=#be123c;strokeWidth=1.5;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="720" y="115" width="235" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="e_422" value="HTTP 400 Mã 1001 VALIDATION_ERROR&#xa;(Trả chi tiết lỗi từng trường dữ liệu)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe4e6;strokeColor=#be123c;strokeWidth=1.5;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="115" width="235" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="e_403b" value="HTTP 403 Mã 1003 ACCESS_DENIED&#xa;(Thiếu Permission hoặc vi phạm IDOR)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe4e6;strokeColor=#be123c;strokeWidth=1.5;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="115" width="245" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="e_409" value="HTTP 404/409/422 AppException&#xa;(1004 RESOURCE_NOT_FOUND · 1005 DUPLICATE&#xa;· 1006 BUSINESS_RULE_VIOLATION)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe4e6;strokeColor=#be123c;strokeWidth=1.5;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1370" y="655" width="305" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="pe1" value="Gửi HTTP Request" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#1e3a8a;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_fe" target="p_m1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="pe2" value="Token hợp lệ" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#15803d;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_m1" target="p_m2">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="pe3" value="Đã nạp tập Permission" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#15803d;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_m2" target="p_req">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="pe4" value="Payload hợp lệ" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#15803d;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_req" target="p_pol">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="pe5" value="Đủ quyền &amp; đúng chủ sở hữu" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#b45309;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_pol" target="p_svc">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="pe6" value="Commit DB &amp; Trả Response DTO" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;exitX=0.0;exitY=0.5;exitDx=0;exitDy=0;entryX=1.0;entryY=0.5;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#1d4ed8;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_svc" target="p_res">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="pe7" value="Trả HTTP 200/201 ApiResponse Envelope" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;exitX=0.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#1d4ed8;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_res" target="p_fe">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="157" y="512"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="ee1" value="Token hết hạn / Thu hồi / TK bị khóa" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#be123c;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_m1" target="e_401">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ee2" value="Không thuộc vùng quyền cho phép" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#be123c;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_m2" target="e_403a">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ee3" value="Vi phạm ràng buộc @Valid DTO" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#be123c;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_req" target="e_422">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ee4" value="@PreAuthorize hoặc IDOR từ chối" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#be123c;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_pol" target="e_403b">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ee5" value="Ném ngoại lệ Business / NotFound / Duplicate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;strokeWidth=1.8;strokeColor=#be123c;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p_svc" target="e_409">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
