@@ -47,6 +47,13 @@ public class SeatInventoryService {
     private final FlightRepository flightRepository;
     private final AircraftSeatRepository aircraftSeatRepository;
     private final SeatTypeMapper seatTypeMapper;
+    private com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository seatHoldRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSeatHoldRepository(
+            com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository seatHoldRepository) {
+        this.seatHoldRepository = seatHoldRepository;
+    }
 
     /**
      * Sinh tồn ghế cho chuyến bay từ {@code aircraft_seats} nếu chưa có ghế nào.
@@ -95,12 +102,40 @@ public class SeatInventoryService {
     @Transactional
     public FlightSeatMapResponse getSeatMap(Long flightId) {
         Flight flight = findFlightOrThrow(flightId);
+        releaseExpiredHoldsForFlight(flightId);
         List<FlightSeat> seats = flightSeatRepository.findByFlightId(flightId);
         if (seats.isEmpty()) {
             generateInventory(flightId);
             seats = flightSeatRepository.findByFlightId(flightId);
         }
         return buildSeatMapResponse(flight, seats);
+    }
+
+    /**
+     * Nhả ghế của các lượt giữ đã quá {@code hold_expires_at} ngay khi có người mở sơ đồ ghế,
+     * thay vì chờ job quét định kỳ — tránh ghế hết hạn vẫn hiện "đang giữ".
+     */
+    private void releaseExpiredHoldsForFlight(Long flightId) {
+        if (seatHoldRepository == null) {
+            return;
+        }
+        List<com.example.domesticflightbookingwebbackend.entity.SeatHold> expired =
+                seatHoldRepository.findExpiredHoldsForFlight(
+                        flightId,
+                        com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.HOLD,
+                        java.time.LocalDateTime.now());
+        for (com.example.domesticflightbookingwebbackend.entity.SeatHold hold : expired) {
+            hold.setStatus(com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.RELEASED);
+            seatHoldRepository.save(hold);
+            FlightSeat seat = hold.getFlightSeat();
+            if (seat.getStatus() == FlightSeatStatus.HOLD) {
+                seat.setStatus(FlightSeatStatus.AVAILABLE);
+                flightSeatRepository.save(seat);
+            }
+        }
+        if (!expired.isEmpty()) {
+            log.info("Đã nhả {} ghế quá hạn khi mở sơ đồ ghế chuyến {}", expired.size(), flightId);
+        }
     }
 
     /**

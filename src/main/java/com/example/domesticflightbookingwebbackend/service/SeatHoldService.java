@@ -88,6 +88,12 @@ public class SeatHoldService {
     private final UserVoucherRepository userVoucherRepository;
     private final PricingService pricingService;
     private final StringRedisTemplate stringRedisTemplate;
+    private NotificationService notificationService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
 
     /**
      * Giữ ghế 15 phút cho một hành khách trong đơn đặt vé (kiểm tra chủ sở hữu {@code userId}).
@@ -102,6 +108,25 @@ public class SeatHoldService {
 
         FlightSeat flightSeat = flightSeatRepository.findWithDetailsById(flightSeatId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ghế chuyến bay không tồn tại"));
+
+        LocalDateTime now = LocalDateTime.now();
+        List<SeatHold> existingHolds = seatHoldRepository.findByBookingIdAndStatusIn(
+                bookingId, List.of(SeatHoldStatus.HOLD));
+
+        // Cửa sổ giữ chỗ 15 phút chỉ bắt đầu ở lần giữ ghế ĐẦU TIÊN (bước đặt chỗ & thanh toán),
+        // không tính từ lúc khách vừa tạo đơn ở bước nhập hành khách.
+        if (existingHolds.isEmpty()) {
+            booking.setPaymentExpiresAt(now.plusMinutes(HOLD_DURATION_MINUTES));
+            booking.setUpdatedAt(now);
+            bookingRepository.save(booking);
+        } else if (booking.getPaymentExpiresAt() != null && booking.getPaymentExpiresAt().isBefore(now)) {
+            throw new BusinessException("Đơn đặt vé đã hết thời hạn giữ chỗ 15 phút");
+        }
+
+        // Nếu ghế còn vương một lượt giữ đã quá hạn (job quét chưa kịp chạy), nhả ngay để không chặn oan.
+        seatHoldRepository.findFirstByFlightSeatIdAndStatusAndHoldExpiresAtBefore(
+                        flightSeatId, SeatHoldStatus.HOLD, LocalDateTime.now())
+                .ifPresent(this::releaseInternal);
 
         BookingSegment matchingSegment = bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(bookingId)
                 .stream()
@@ -119,8 +144,6 @@ public class SeatHoldService {
         }
 
         // Nếu hành khách đã giữ một ghế khác trên cùng chuyến bay này, nhả ghế cũ trước
-        List<SeatHold> existingHolds = seatHoldRepository.findByBookingIdAndStatusIn(
-                bookingId, List.of(SeatHoldStatus.HOLD));
         for (SeatHold oldHold : existingHolds) {
             if (oldHold.getPassenger().getId().equals(passengerId)
                     && oldHold.getFlightSeat().getFlight().getId().equals(flightSeat.getFlight().getId())) {
@@ -248,12 +271,25 @@ public class SeatHoldService {
         List<Booking> expiredBookings = bookingRepository.findByStatusAndPaymentExpiresAtBefore(
                 BookingStatus.PENDING_PAYMENT, now);
         for (Booking booking : expiredBookings) {
+            List<SeatHold> holds = seatHoldRepository.findByBookingIdAndStatusIn(
+                    booking.getId(), List.of(SeatHoldStatus.HOLD));
+
+            // Đơn chưa giữ ghế nào là đơn nháp ở bước nhập hành khách — 15 phút chưa bắt đầu.
+            // Chỉ dọn đơn nháp quá 24 giờ để tránh rác dữ liệu.
+            if (holds.isEmpty()) {
+                if (booking.getCreatedAt() != null && booking.getCreatedAt().isBefore(now.minusHours(24))) {
+                    booking.setStatus(BookingStatus.EXPIRED);
+                    booking.setUpdatedAt(now);
+                    bookingRepository.save(booking);
+                    log.info("Đơn nháp {} quá 24 giờ không thanh toán -> EXPIRED", booking.getBookingCode());
+                }
+                continue;
+            }
+
             booking.setStatus(BookingStatus.EXPIRED);
             booking.setUpdatedAt(now);
             bookingRepository.save(booking);
 
-            List<SeatHold> holds = seatHoldRepository.findByBookingIdAndStatusIn(
-                    booking.getId(), List.of(SeatHoldStatus.HOLD));
             for (SeatHold hold : holds) {
                 releaseInternal(hold);
                 releasedSeats++;
@@ -273,6 +309,7 @@ public class SeatHoldService {
                 }
             });
             log.info("Đơn đặt vé {} đã quá hạn 15 phút -> chuyển sang EXPIRED", booking.getBookingCode());
+            notifyBookingExpired(booking);
         }
 
         // 2. Xử lý các seat_holds lẻ quá hạn
@@ -315,6 +352,22 @@ public class SeatHoldService {
         );
     }
 
+    private void notifyBookingExpired(Booking booking) {
+        if (notificationService == null || booking.getUser() == null) {
+            return;
+        }
+        String code = booking.getOrderCode() != null && !booking.getOrderCode().isBlank()
+                ? booking.getOrderCode()
+                : booking.getBookingCode();
+        notificationService.notify(
+                booking.getUser().getId(),
+                com.example.domesticflightbookingwebbackend.entity.NotificationType.BOOKING_EXPIRED,
+                "Đơn đặt vé " + code + " đã hết hạn giữ chỗ",
+                "Đơn " + code + " đã quá 15 phút giữ chỗ nên đã tự động hủy và nhả ghế. Vui lòng đặt lại nếu vẫn còn nhu cầu.",
+                "/account/bookings/" + booking.getId(),
+                "booking:" + booking.getId() + ":expired");
+    }
+
     // ================= Helpers =================
 
     private Booking findOwnedPendingBooking(Long userId, Long bookingId) {
@@ -325,9 +378,6 @@ public class SeatHoldService {
         }
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
             throw new BusinessException("Chỉ có thể chọn hoặc đổi ghế khi đơn đặt vé đang ở trạng thái PENDING_PAYMENT");
-        }
-        if (booking.getPaymentExpiresAt() != null && booking.getPaymentExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new BusinessException("Đơn đặt vé đã hết thời hạn giữ chỗ 15 phút");
         }
         return booking;
     }

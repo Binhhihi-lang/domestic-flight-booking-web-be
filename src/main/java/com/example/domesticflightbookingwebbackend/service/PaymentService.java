@@ -267,11 +267,14 @@ public class PaymentService {
 
         // 4. Phát thông báo BOOKING_CONFIRMED cho khách hàng (kèm dedupe_key chống trùng)
         if (notificationService != null && booking.getUser() != null) {
+            String code = booking.getOrderCode() != null && !booking.getOrderCode().isBlank()
+                    ? booking.getOrderCode()
+                    : booking.getBookingCode();
             notificationService.notify(
                     booking.getUser().getId(),
                     NotificationType.BOOKING_CONFIRMED,
-                    "Đơn đặt vé " + booking.getBookingCode() + " đã thanh toán thành công",
-                    "Cảm ơn quý khách đã thanh toán đơn đặt vé " + booking.getBookingCode() + ". Mã đặt chỗ (PNR) đã được kích hoạt.",
+                    "Đơn đặt vé " + code + " đã thanh toán thành công",
+                    "Cảm ơn quý khách đã thanh toán đơn đặt vé " + code + ". Mã đặt chỗ (PNR) đã được kích hoạt.",
                     "/account/bookings/" + booking.getId(),
                     "booking:" + booking.getId() + ":confirmed");
         }

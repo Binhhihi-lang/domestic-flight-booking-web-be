@@ -30,6 +30,8 @@ public record BookingDetailResponse(
         BigDecimal totalAmount,
         String currency,
         LocalDateTime paymentExpiresAt,
+        /** Số giây còn lại tới hạn thanh toán, tính ở server — tránh lệch múi giờ giữa BE/FE. */
+        Long paymentExpiresInSeconds,
         LocalDateTime cancelledAt,
         String cancelReason,
         LocalDateTime createdAt,
@@ -48,6 +50,7 @@ public record BookingDetailResponse(
             String flightNumber,
             String airlineCode,
             String airlineName,
+            String airlineLogoUrl,
             String aircraftCode,
             String aircraftModel,
             String departureAirportCode,

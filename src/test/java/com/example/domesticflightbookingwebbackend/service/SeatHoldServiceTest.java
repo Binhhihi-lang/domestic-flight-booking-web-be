@@ -56,6 +56,7 @@ class SeatHoldServiceTest {
     private PricingService pricingService;
     private StringRedisTemplate stringRedisTemplate;
     private ValueOperations<String, String> valueOperations;
+    private NotificationService notificationService;
     private SeatHoldService service;
 
     @BeforeEach
@@ -71,6 +72,7 @@ class SeatHoldServiceTest {
         pricingService = mock(PricingService.class);
         stringRedisTemplate = mock(StringRedisTemplate.class);
         valueOperations = mock(ValueOperations.class);
+        notificationService = mock(NotificationService.class);
 
         when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
@@ -85,6 +87,7 @@ class SeatHoldServiceTest {
                 userVoucherRepository,
                 pricingService,
                 stringRedisTemplate);
+        service.setNotificationService(notificationService);
     }
 
     @Test
@@ -206,6 +209,8 @@ class SeatHoldServiceTest {
         assertThat(expiredBooking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
         assertThat(hold.getStatus()).isEqualTo(SeatHoldStatus.RELEASED);
         verify(seatInventoryService).release(900L);
+        verify(notificationService).notify(
+                any(), any(), anyString(), anyString(), anyString(), anyString());
     }
 
     private Booking booking(Long id, Long userId) {

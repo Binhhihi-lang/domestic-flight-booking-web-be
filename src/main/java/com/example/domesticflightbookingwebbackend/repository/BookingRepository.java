@@ -32,6 +32,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     @EntityGraph(attributePaths = "user")
     Page<Booking> findAll(Specification<Booking> spec, Pageable pageable);
 
+    /** Tìm các đơn đặt vé đang chờ thanh toán của một khách (dùng để chặn giữ ghế nhiều đơn cùng chuyến). */
+    List<Booking> findByUserIdAndStatus(Long userId, BookingStatus status);
+
     /** Tìm các đơn đặt vé đang chờ thanh toán nhưng đã quá hạn 15 phút để job tự động chuyển sang EXPIRED. */
     List<Booking> findByStatusAndPaymentExpiresAtBefore(BookingStatus status, LocalDateTime now);
 
