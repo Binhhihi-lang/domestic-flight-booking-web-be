@@ -7,7 +7,7 @@
 #   docker compose logs -f backend        # xem log backend
 #   docker compose down                   # tắt, GIỮ dữ liệu
 #   docker compose down -v                # tắt, xóa sạch dữ liệu (reset)
-#
+#   docker compose up -d --build backend frontend chạy lại backend và fe để nhận migrate và code mới 
 # Sau khi lên:
 #   http://localhost:4200  → giao diện (nginx phục vụ Angular + proxy /api)
 #   http://localhost:8080  → API backend
@@ -34,7 +34,7 @@ services:
       # Trong compose network backend vẫn gọi postgres:5432.
       - "5433:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U flight -d flightbooking"]
+      test: [ "CMD-SHELL", "pg_isready -U flight -d flightbooking" ]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -46,7 +46,7 @@ services:
       # Mở ra host cho IDE (profile local) và cho profile dev dùng Aiven + Redis local.
       - "6379:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
       timeout: 3s
       retries: 12

@@ -64,6 +64,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -129,6 +130,10 @@ public class BookingService {
         this.notificationService = notificationService;
     }
 
+    /** Mỗi khách chỉ được có tối đa 1 đơn chờ thanh toán (đang giữ chỗ) — chống ôm ghế. */
+    @org.springframework.beans.factory.annotation.Value("${app.booking.max-pending-per-user:1}")
+    private int maxPendingPerUser = 1;
+
     /**
      * Tạo đơn đặt vé mới ở trạng thái {@code PENDING_PAYMENT} (giữ 15 phút).
      */
@@ -140,6 +145,7 @@ public class BookingService {
 
         TripType tripType = TripType.valueOf(request.tripType().trim().toUpperCase());
         validateSegmentsForTripType(tripType, request.segments());
+        enforcePendingBookingLimits(userId);
 
         if (request.passengers() != null && !request.passengers().isEmpty()) {
             validatePassengerComposition(request.passengers());
@@ -397,9 +403,8 @@ public class BookingService {
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
             throw new BusinessException("Chỉ có thể chỉnh sửa đơn đặt vé khi đang ở trạng thái PENDING_PAYMENT");
         }
-        if (booking.getPaymentExpiresAt() != null && booking.getPaymentExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new BusinessException("Đơn đặt vé đã hết thời hạn thanh toán 15 phút");
-        }
+        // Không chặn theo payment_expires_at ở đây: cửa sổ 15 phút chỉ bắt đầu khi khách
+        // thực sự giữ ghế ở bước đặt chỗ & thanh toán (SeatHoldService.hold).
         return booking;
     }
 
@@ -430,11 +435,14 @@ public class BookingService {
 
         releaseResources(booking, previousStatus, now);
         if (notificationService != null && booking.getUser() != null) {
+            String code = booking.getOrderCode() != null && !booking.getOrderCode().isBlank()
+                    ? booking.getOrderCode()
+                    : booking.getBookingCode();
             notificationService.notify(
                     booking.getUser().getId(),
                     NotificationType.BOOKING_CANCELLED,
-                    "Đơn đặt vé " + booking.getBookingCode() + " đã huỷ",
-                    "Đơn đặt vé " + booking.getBookingCode() + " đã được huỷ (" + booking.getCancelReason() + ").",
+                    "Đơn đặt vé " + code + " đã huỷ",
+                    "Đơn đặt vé " + code + " đã được huỷ (" + booking.getCancelReason() + ").",
                     "/account/bookings/" + booking.getId(),
                     "booking:" + booking.getId() + ":cancelled");
         }
@@ -705,6 +713,12 @@ public class BookingService {
             paxCountByBooking.merge(p.getBooking().getId(), 1, Integer::sum);
         }
 
+        Set<Long> holdingBookingIds = new HashSet<>();
+        for (SeatHold hold : seatHoldRepository.findByBookingIdInAndStatusIn(
+                bookingIds, List.of(SeatHoldStatus.HOLD, SeatHoldStatus.CONFIRMED))) {
+            holdingBookingIds.add(hold.getBooking().getId());
+        }
+
         return PageMapper.toPageData(page, b -> {
             User u = b.getUser();
             List<BookingSummaryResponse.SegmentSummary> segSummaries = segmentsByBooking
@@ -731,6 +745,7 @@ public class BookingService {
                     b.getTotalAmount(),
                     b.getCurrency(),
                     b.getPaymentExpiresAt(),
+                    paymentExpiresInSeconds(b, holdingBookingIds.contains(b.getId())),
                     b.getCancelledAt(),
                     b.getCancelReason(),
                     b.getCreatedAt(),
@@ -753,6 +768,7 @@ public class BookingService {
                 f.getFlightNumber(),
                 f.getAirline().getAirlineCode(),
                 f.getAirline().getAirlineName(),
+                f.getAirline().getLogoUrl(),
                 dep.getAirportCode(),
                 depCity == null ? null : depCity.getCityName(),
                 arr.getAirportCode(),
@@ -797,6 +813,7 @@ public class BookingService {
                             f.getFlightNumber(),
                             f.getAirline().getAirlineCode(),
                             f.getAirline().getAirlineName(),
+                            f.getAirline().getLogoUrl(),
                             f.getAircraft().getAircraftCode(),
                             f.getAircraft().getModel(),
                             dep.getAirportCode(),
@@ -879,6 +896,8 @@ public class BookingService {
                 booking.getTotalAmount(),
                 booking.getCurrency(),
                 booking.getPaymentExpiresAt(),
+                paymentExpiresInSeconds(booking,
+                        holds.stream().anyMatch(h -> h.getStatus() != SeatHoldStatus.RELEASED)),
                 booking.getCancelledAt(),
                 booking.getCancelReason(),
                 booking.getCreatedAt(),
@@ -890,6 +909,39 @@ public class BookingService {
                 seatHoldResponses,
                 baggageDetails
         );
+    }
+
+    /**
+     * Mỗi khách chỉ được có một đơn chờ thanh toán tại một thời điểm (bất kể chuyến bay nào).
+     * Muốn đặt đơn mới phải thanh toán hoặc hủy đơn cũ trước.
+     */
+    private void enforcePendingBookingLimits(Long userId) {
+        List<Booking> pending = bookingRepository.findByUserIdAndStatus(userId, BookingStatus.PENDING_PAYMENT);
+        LocalDateTime now = LocalDateTime.now();
+        // Đơn đã quá hạn coi như sắp bị job chuyển EXPIRED — không tính vào hạn mức.
+        List<Booking> active = pending.stream()
+                .filter(b -> b.getPaymentExpiresAt() == null || b.getPaymentExpiresAt().isAfter(now))
+                .toList();
+        if (active.size() < maxPendingPerUser) {
+            return;
+        }
+        Booking existing = active.get(0);
+        String code = existing.getOrderCode() != null && !existing.getOrderCode().isBlank()
+                ? existing.getOrderCode()
+                : existing.getBookingCode();
+        throw new BusinessException("Bạn đang có đơn chờ thanh toán " + code
+                + ". Vui lòng thanh toán hoặc hủy đơn đó trước khi đặt đơn mới.");
+    }
+
+    /** Số giây còn lại tới hạn giữ chỗ (chỉ trả khi đơn đang thực sự giữ ghế). */
+    private Long paymentExpiresInSeconds(Booking booking, boolean hasActiveHolds) {
+        if (!hasActiveHolds
+                || booking.getStatus() != BookingStatus.PENDING_PAYMENT
+                || booking.getPaymentExpiresAt() == null) {
+            return null;
+        }
+        long seconds = Duration.between(LocalDateTime.now(), booking.getPaymentExpiresAt()).getSeconds();
+        return Math.max(0, seconds);
     }
 
     private Specification<Booking> buildSpec(ListQuery query, String status, Long userId) {

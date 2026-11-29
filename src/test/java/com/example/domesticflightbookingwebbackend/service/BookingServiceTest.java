@@ -194,6 +194,42 @@ class BookingServiceTest {
     }
 
     @Test
+    void create_daCoDonChoThanhToanCungChuyen_nem1006ChongOmGhe() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L)));
+
+        Booking pending = new Booking();
+        pending.setId(900L);
+        pending.setBookingCode("OLD123");
+        pending.setOrderCode("DH1700000000000");
+        pending.setStatus(BookingStatus.PENDING_PAYMENT);
+        pending.setPaymentExpiresAt(LocalDateTime.now().plusMinutes(10));
+        when(bookingRepository.findByUserIdAndStatus(1L, BookingStatus.PENDING_PAYMENT))
+                .thenReturn(List.of(pending));
+
+        Flight flight = openFlight(55L, "VN165");
+        FareClass fc = fareClass(2L, flight.getAirline());
+        BookingSegment seg = new BookingSegment();
+        seg.setId(500L);
+        seg.setBooking(pending);
+        seg.setFlight(flight);
+        seg.setFareClass(fc);
+        when(bookingSegmentRepository.findByBookingIdInOrderBySegmentOrderAsc(List.of(900L)))
+                .thenReturn(List.of(seg));
+
+        BookingRequest req = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(new BookingRequest.PassengerItem(
+                        "Nguyễn Văn An", "MALE", LocalDate.of(1990, 3, 12),
+                        "ADULT", null, null, null)),
+                null);
+
+        assertThatThrownBy(() -> service.create(1L, req))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("DH1700000000000");
+    }
+
+    @Test
     void getSelf_truyCapBookingNguoiKhac_nem1003ChongIdor() {
         Booking otherUserBooking = new Booking();
         otherUserBooking.setId(1049L);
@@ -269,6 +305,43 @@ class BookingServiceTest {
         // Vẫn trả kèm chính sách hoàn vé tham khảo và thông tin liên hệ đại lý
         assertThat(res.segments().get(0).fareRule().refundPercent()).isEqualByComparingTo("90");
         assertThat(res.agencyContact().supportEmail()).isEqualTo("hotro@vinafly.vn");
+    }
+
+    @Test
+    void cancel_donDaHetHan_nem1006VaKhongChoHuy() {
+        Booking booking = new Booking();
+        booking.setId(1049L);
+        booking.setBookingCode("X7K2MP");
+        booking.setUser(user(1L));
+        booking.setStatus(BookingStatus.EXPIRED);
+        when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
+
+        assertThatThrownBy(() -> service.cancel(1L, 1049L, null))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("EXPIRED");
+    }
+
+    @Test
+    void cancel_sauGioKhoiHanh_nem1006VaKhongChoHuy() {
+        Booking booking = new Booking();
+        booking.setId(1049L);
+        booking.setBookingCode("X7K2MP");
+        booking.setUser(user(1L));
+        booking.setStatus(BookingStatus.CONFIRMED);
+
+        Flight flight = openFlight(55L, "VN165");
+        flight.setScheduledDeparture(LocalDateTime.now().minusHours(2));
+        BookingSegment seg = new BookingSegment();
+        seg.setId(500L);
+        seg.setBooking(booking);
+        seg.setFlight(flight);
+
+        when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(1049L)).thenReturn(List.of(seg));
+
+        assertThatThrownBy(() -> service.cancel(1L, 1049L, null))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("khởi hành");
     }
 
     @Test

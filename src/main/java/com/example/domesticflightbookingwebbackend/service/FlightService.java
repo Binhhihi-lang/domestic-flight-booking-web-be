@@ -440,7 +440,9 @@ public class FlightService {
         List<FlightDetailResponse.FlightPassengerItem> result = new ArrayList<>();
         for (var seg : segments) {
             var b = seg.getBooking();
-            String orderCode = "DH-" + b.getId();
+            String orderCode = b.getOrderCode() != null && !b.getOrderCode().isBlank()
+                    ? b.getOrderCode()
+                    : "DH-" + b.getId();
             String pnrCode = b.getStatus() == com.example.domesticflightbookingwebbackend.entity.BookingStatus.CONFIRMED
                     ? b.getBookingCode()
                     : null;

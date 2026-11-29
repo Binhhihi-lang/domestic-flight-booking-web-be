@@ -27,4 +27,21 @@ public interface SeatHoldRepository extends JpaRepository<SeatHold, Long> {
     /** Tìm các lượt giữ ghế đang ở trạng thái HOLD nhưng đã hết hạn 15 phút để job giải phóng. */
     @EntityGraph(attributePaths = {"booking", "flightSeat"})
     List<SeatHold> findByStatusAndHoldExpiresAtBefore(SeatHoldStatus status, LocalDateTime now);
+
+    /** Lượt giữ ghế đã hết hạn của một ghế cụ thể — nhả ngay trước khi người khác giữ ghế đó. */
+    @EntityGraph(attributePaths = {"booking", "flightSeat"})
+    java.util.Optional<SeatHold> findFirstByFlightSeatIdAndStatusAndHoldExpiresAtBefore(
+            Long flightSeatId, SeatHoldStatus status, LocalDateTime now);
+
+    /** Lượt giữ ghế đã hết hạn của riêng một chuyến bay — dùng để nhả ghế ngay khi đọc sơ đồ ghế. */    @EntityGraph(attributePaths = {"booking", "flightSeat"})
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT sh FROM SeatHold sh
+            WHERE sh.flightSeat.flight.id = :flightId
+              AND sh.status = :status
+              AND sh.holdExpiresAt < :now
+            """)
+    List<SeatHold> findExpiredHoldsForFlight(
+            @org.springframework.data.repository.query.Param("flightId") Long flightId,
+            @org.springframework.data.repository.query.Param("status") SeatHoldStatus status,
+            @org.springframework.data.repository.query.Param("now") LocalDateTime now);
 }

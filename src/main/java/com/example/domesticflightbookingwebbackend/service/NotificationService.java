@@ -56,6 +56,13 @@ public class NotificationService {
     private final UserRepository userRepository;
     private final BookingRepository bookingRepository;
     private final UserVoucherRepository userVoucherRepository;
+    private com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository seatHoldRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSeatHoldRepository(
+            com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository seatHoldRepository) {
+        this.seatHoldRepository = seatHoldRepository;
+    }
 
     /**
      * Danh sách thông báo của chính người dùng đang đăng nhập ({@code GET /api/notifications}).
@@ -201,9 +208,18 @@ public class NotificationService {
         List<Booking> expiringBookings = bookingRepository.findByStatusAndPaymentExpiresAtBetween(
                 BookingStatus.PENDING_PAYMENT, now, now.plusMinutes(5));
         for (Booking b : expiringBookings) {
+            // Đơn chưa giữ ghế là đơn nháp — chưa có cửa sổ 15 phút nên không cảnh báo hết hạn.
+            if (seatHoldRepository != null && seatHoldRepository.findByBookingIdAndStatusIn(
+                    b.getId(), List.of(com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.HOLD))
+                    .isEmpty()) {
+                continue;
+            }
             String dedupe = "booking:" + b.getId() + ":expiring";
-            String title = "Đơn đặt vé " + b.getBookingCode() + " sắp hết hạn thanh toán";
-            String body = "Thời hạn giữ chỗ 15 phút của đơn " + b.getBookingCode() + " sẽ kết thúc trong ít phút nữa.";
+            String code = b.getOrderCode() != null && !b.getOrderCode().isBlank()
+                    ? b.getOrderCode()
+                    : b.getBookingCode();
+            String title = "Đơn đặt vé " + code + " sắp hết hạn thanh toán";
+            String body = "Thời hạn giữ chỗ 15 phút của đơn " + code + " sẽ kết thúc trong ít phút nữa.";
             if (b.getUser() != null) {
                 notify(b.getUser().getId(), NotificationType.BOOKING_PAYMENT_EXPIRING,
                         title, body, "/account/bookings/" + b.getId(), dedupe);
