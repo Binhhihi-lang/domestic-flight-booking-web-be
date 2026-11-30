@@ -4,6 +4,7 @@ import com.example.domesticflightbookingwebbackend.common.ApiResponse;
 import com.example.domesticflightbookingwebbackend.dto.request.payment.PaymentCallbackRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.payment.PaymentRequest;
 import com.example.domesticflightbookingwebbackend.dto.response.payment.PaymentResponse;
+import com.example.domesticflightbookingwebbackend.exception.BusinessException;
 import com.example.domesticflightbookingwebbackend.security.SecurityUtils;
 import com.example.domesticflightbookingwebbackend.service.PaymentService;
 import com.example.domesticflightbookingwebbackend.service.PayosGatewayService;
@@ -63,6 +64,12 @@ public class PaymentController {
      */
     @PostMapping("/payments/callback")
     public ApiResponse<PaymentResponse> callback(@Valid @RequestBody PaymentCallbackRequest request) {
+        // Endpoint này không kiểm tra chữ ký (dùng cho Mock Gateway). Trên production phải tắt,
+        // nếu không ai cũng có thể POST để đánh dấu đơn đã thanh toán.
+        if (!paymentService.isMockPaymentEnabled()) {
+            throw new BusinessException(
+                    "Callback thanh toán tổng quát chỉ khả dụng ở môi trường phát triển");
+        }
         return ApiResponse.success("Xử lý callback thanh toán thành công",
                 paymentService.handleCallback(request));
     }

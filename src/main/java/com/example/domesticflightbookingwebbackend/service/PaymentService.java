@@ -60,6 +60,10 @@ public class PaymentService {
     private final UserVoucherRepository userVoucherRepository;
     private final SeatHoldService seatHoldService;
     private final ETicketService eTicketService;
+    /** Bật xác nhận thanh toán nhanh (giả lập) — chỉ dùng ở môi trường phát triển. */
+    @org.springframework.beans.factory.annotation.Value("${app.payment.mock-enabled:false}")
+    private boolean mockPaymentEnabled;
+
     private NotificationService notificationService;
     private VnpayGatewayService vnpayGatewayService;
     private PayosGatewayService payosGatewayService;
@@ -137,6 +141,10 @@ public class PaymentService {
         // Nếu client gửi simulateResult = SUCCESS hoặc FAILED (Mock Gateway), xử lý ngay trong cùng luồng
         String simulate = request.simulateResult();
         if (simulate != null && !simulate.isBlank() && !"PENDING".equalsIgnoreCase(simulate)) {
+            if (!mockPaymentEnabled) {
+                throw new BusinessException(
+                        "Xác nhận thanh toán nhanh chỉ khả dụng ở môi trường phát triển");
+            }
             String mockTxnId = gatewayName + "-" + saved.getId() + "-"
                     + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
             handleCallback(new PaymentCallbackRequest(
@@ -243,6 +251,11 @@ public class PaymentService {
     }
 
     // ================= Helpers =================
+
+    /** Cờ cho phép giả lập thanh toán — controller dùng để chặn callback tổng quát trên production. */
+    public boolean isMockPaymentEnabled() {
+        return mockPaymentEnabled;
+    }
 
     private void confirmBooking(Booking booking) {
         LocalDateTime now = LocalDateTime.now();
