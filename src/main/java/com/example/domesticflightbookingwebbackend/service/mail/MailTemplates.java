@@ -396,6 +396,90 @@ final class MailTemplates {
         return safe;
     }
 
+    // ------------------------------------------------------- event emails
+
+    static String eventText(String appName, MailEventMessage message) {
+        StringBuilder text = new StringBuilder();
+        text.append(message.heading() == null ? "" : message.heading()).append("\n\n");
+        text.append(message.body() == null ? "" : message.body()).append("\n");
+        if (message.ctaUrl() != null && !message.ctaUrl().isBlank()) {
+            String label = (message.ctaLabel() == null || message.ctaLabel().isBlank())
+                    ? "Xem chi tiết" : message.ctaLabel();
+            text.append("\n").append(label).append(": ").append(message.ctaUrl()).append("\n");
+        }
+        text.append("\nNếu cần hỗ trợ, vui lòng liên hệ bộ phận chăm sóc khách hàng.\n")
+                .append("\nTrân trọng,\n").append(appName).append("\n");
+        return text.toString();
+    }
+
+    static String eventHtml(String appName, String logoUrl, MailEventMessage message) {
+        String accent;
+        String badgeText;
+        String badgeBackground;
+        switch (message.kind()) {
+            case FLIGHT -> {
+                accent = "#b45309";
+                badgeText = "Chuyến bay";
+                badgeBackground = "#fef3c7";
+            }
+            case VOUCHER -> {
+                accent = "#15803d";
+                badgeText = "Ưu đãi";
+                badgeBackground = "#dcfce7";
+            }
+            default -> {
+                accent = COLOR_BRAND;
+                badgeText = "Đơn đặt vé";
+                badgeBackground = COLOR_BRAND_SOFT;
+            }
+        }
+
+        String safeHeading = escapeHtml(message.heading());
+        String cta = "";
+        if (message.ctaUrl() != null && !message.ctaUrl().isBlank()) {
+            String url = escapeHtml(message.ctaUrl());
+            String label = (message.ctaLabel() == null || message.ctaLabel().isBlank())
+                    ? "Xem chi tiết" : escapeHtml(message.ctaLabel());
+            cta = """
+                    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+                      <tr>
+                        <td style="border-radius:10px;background:%s;">
+                          <a href="%s" style="display:inline-block;padding:14px 30px;font-family:%s;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">%s</a>
+                        </td>
+                      </tr>
+                    </table>
+                    <p style="margin:0 0 8px;font-size:12px;color:%s;">Hoặc sao chép liên kết sau vào trình duyệt:</p>
+                    <div style="margin:0 0 24px;padding:12px 14px;background:%s;border:1px solid %s;border-radius:8px;word-break:break-all;">
+                      <a href="%s" style="font-family:%s;font-size:12px;color:%s;text-decoration:none;">%s</a>
+                    </div>
+                    """.formatted(accent, url, FONT, label, COLOR_MUTED,
+                    COLOR_BG, COLOR_BORDER, url, FONT_MONO, accent, url);
+        }
+
+        String content = """
+                <div style="display:inline-block;margin:0 0 14px;padding:6px 12px;background:%s;border-radius:999px;font-family:%s;font-size:12px;font-weight:700;color:%s;">
+                  %s
+                </div>
+                <h1 style="margin:0 0 10px;font-size:23px;line-height:1.3;color:%s;font-family:%s;font-weight:700;">
+                  %s
+                </h1>
+                <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:%s;">%s</p>
+                %s
+                <div style="padding:14px 16px;background:%s;border-left:4px solid %s;border-radius:6px;">
+                  <p style="margin:0;font-size:13px;line-height:1.6;color:%s;">
+                    Nếu cần hỗ trợ, vui lòng liên hệ bộ phận chăm sóc khách hàng của chúng tôi.
+                  </p>
+                </div>
+                """.formatted(
+                badgeBackground, FONT, accent, badgeText,
+                COLOR_INK, FONT, safeHeading,
+                COLOR_MUTED, escapeHtml(message.body()),
+                cta,
+                COLOR_BRAND_SOFT, accent, COLOR_MUTED);
+
+        return layout(appName, logoUrl, safeHeading, content);
+    }
+
     // --------------------------------------------------------------- parsing
 
     static List<TicketView> parseTickets(List<String> ticketLines) {

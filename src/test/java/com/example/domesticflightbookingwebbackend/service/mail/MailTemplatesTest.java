@@ -93,6 +93,53 @@ class MailTemplatesTest {
     }
 
     @Test
+    void eventHtml_duNoiDungNutVaChongXss() {
+        String html = MailTemplates.eventHtml("VinaFly", "http://103.74.100.134/logo-vinafly.png",
+                new MailEventMessage(
+                        "khach@vinafly.vn", "Chu Tiến Bình",
+                        "[VinaFly] Đơn đặt vé DH-1049 đã huỷ",
+                        "Đơn đặt vé <DH-1049> đã huỷ",
+                        "Đơn đã huỷ theo yêu cầu của bạn.",
+                        "Xem đơn đặt vé",
+                        "http://103.74.100.134/account/bookings/12",
+                        MailEventMessage.Kind.BOOKING));
+
+        assertThat(html)
+                .contains("Đơn đặt vé")
+                .contains("Xem đơn đặt vé")
+                .contains("http://103.74.100.134/account/bookings/12")
+                .contains("Đơn đặt vé")
+                .contains("<!doctype html>")
+                .contains("http://103.74.100.134/logo-vinafly.png");
+        assertThat(html).contains("&lt;DH-1049&gt;");
+        assertThat(html).doesNotContain("<DH-1049>");
+    }
+
+    @Test
+    void eventHtml_chuyenBay_dungMauAmberVaBadgeChuyenBay() {
+        String html = MailTemplates.eventHtml("VinaFly", "",
+                new MailEventMessage("khach@vinafly.vn", null, "Chuyến QH 204 đã huỷ",
+                        "Chuyến QH 204 đã huỷ", "Chuyến bay đã bị huỷ.", "Xem chuyến bay",
+                        "http://x/y", MailEventMessage.Kind.FLIGHT));
+
+        assertThat(html).contains("Chuyến bay").contains("#b45309");
+    }
+
+    @Test
+    void eventText_coBanTextVaLink() {
+        String text = MailTemplates.eventText("VinaFly",
+                new MailEventMessage("khach@vinafly.vn", "Chu Tiến Bình", "s",
+                        "Đơn đặt vé DH-1049 đã huỷ", "Đơn đã huỷ.",
+                        "Xem đơn đặt vé", "http://103.74.100.134/account/bookings/12",
+                        MailEventMessage.Kind.BOOKING));
+
+        assertThat(text)
+                .contains("Đơn đặt vé DH-1049 đã huỷ")
+                .contains("Xem đơn đặt vé: http://103.74.100.134/account/bookings/12")
+                .contains("VinaFly");
+    }
+
+    @Test
     void escapeHtml_thoatDungKyTuNhap() {
         assertThat(MailTemplates.escapeHtml("<a href=\"x\">Tom & Jerry's</a>"))
                 .isEqualTo("&lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;");

@@ -18,6 +18,7 @@ import com.example.domesticflightbookingwebbackend.repository.BookingRepository;
 import com.example.domesticflightbookingwebbackend.repository.NotificationRepository;
 import com.example.domesticflightbookingwebbackend.repository.UserRepository;
 import com.example.domesticflightbookingwebbackend.repository.UserVoucherRepository;
+import com.example.domesticflightbookingwebbackend.service.notification.NotificationCreatedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -57,6 +58,13 @@ public class NotificationService {
     private final BookingRepository bookingRepository;
     private final UserVoucherRepository userVoucherRepository;
     private com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository seatHoldRepository;
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEventPublisher(
+            org.springframework.context.ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setSeatHoldRepository(
@@ -160,6 +168,13 @@ public class NotificationService {
             notificationRepository.save(n);
         } catch (DataIntegrityViolationException e) {
             log.debug("Chặn trùng thông báo ở tầng DB cho userId={}, dedupeKey={}", userId, dedupeKey);
+            return;
+        }
+
+        // Chỉ phát sự kiện khi thực sự có bản ghi mới -> email cũng không bị gửi trùng.
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new NotificationCreatedEvent(
+                    user.getId(), type, n.getTitle(), n.getBody(), n.getLinkUrl()));
         }
     }
 

@@ -45,7 +45,8 @@ tai-lieu-thiet-ke/
     ├── 06_Dac_Ta_WebAPI.md                                       # Đặc tả RESTful WebAPI (3 vùng URL, Envelope, Mã lỗi, 14 nhóm Endpoint)
     ├── 07_So_Do_Class_Diagram.drawio                             # Sơ đồ Lớp Thiết kế Chi tiết nối từ Controller xuống Entity (8 Tabs)
     ├── 08_So_Do_Sequence_Ky_Thuat.drawio                         # Sơ đồ Tuần tự Kỹ thuật (Technical Sequence Diagram — 8 Tabs)
-    └── 09_So_Do_Thuat_Toan_Chong_Trung_Ghe.drawio                # Lưu đồ Thuật toán Chống đặt trùng ghế 3 tầng & Job thu hồi 15p (2 Tabs)
+    ├── 09_So_Do_Thuat_Toan_Chong_Trung_Ghe.drawio                # Lưu đồ Thuật toán Chống đặt trùng ghế 3 tầng & Job thu hồi 15p (2 Tabs)
+    └── 10_Dac_Ta_Su_Kien_Gui_Mail.md                             # Đặc tả sự kiện gửi email giao dịch (E01–E09, E04 không làm) & thiết kế listener
 ```
 
 ---
@@ -77,3 +78,4 @@ tai-lieu-thiet-ke/
 | `07` | [07_So_Do_Class_Diagram.drawio](02_Thiet_Ke_Ky_Thuat/07_So_Do_Class_Diagram.drawio) | Draw.io (8 Tabs) | Sơ đồ Lớp chuẩn UML 2.5 phân tầng ngang từ trên xuống (`Base/DTO` → `Controller/Mapper` → `Service` → `Repository` → `JPA & Redis Entity`). |
 | `08` | [08_So_Do_Sequence_Ky_Thuat.drawio](02_Thiet_Ke_Ky_Thuat/08_So_Do_Sequence_Ky_Thuat.drawio) | Draw.io (8 Tabs) | **Sơ đồ Tuần tự Kỹ thuật (Technical Sequence Diagram)**: Minh họa lời gọi đồng bộ/bất đồng bộ qua từng tầng phần mềm (`Angular SPA → Controller → Service → Repository → PostgreSQL / Redis / Gateway`) cho 8 luồng kỹ thuật cốt lõi (bao gồm cả Mẫu CRUD `BaseCrud` và Thanh toán lại `PAY-02`). |
 | `09` | [09_So_Do_Thuat_Toan_Chong_Trung_Ghe.drawio](02_Thiet_Ke_Ky_Thuat/09_So_Do_Thuat_Toan_Chong_Trung_Ghe.drawio) | Draw.io (2 Tabs) | Lưu đồ Thuật toán ISO 5807: Tab 1 — Thuật toán chống đặt trùng ghế 3 tầng (`Redis SET NX EX` + `Conditional Atomic SQL @Version` + `Partial Unique Index`); Tab 2 — Scheduled Job 60s thu hồi ghế & đơn quá hạn 15 phút. |
+| `10` | [10_Dac_Ta_Su_Kien_Gui_Mail.md](02_Thiet_Ke_Ky_Thuat/10_Dac_Ta_Su_Kien_Gui_Mail.md) | Markdown | Danh mục sự kiện gửi email giao dịch (E01–E09, trừ E04): người nhận, điểm phát trong code, mẫu thư, cấu hình `MAIL_EVENTS`, thiết kế `@TransactionalEventListener` và lộ trình triển khai. |

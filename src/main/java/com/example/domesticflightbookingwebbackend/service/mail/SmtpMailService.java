@@ -134,6 +134,27 @@ public class SmtpMailService implements MailService {
         return inlineLogo.exists() ? "cid:" + INLINE_LOGO_CID : logoUrl;
     }
 
+    @Override
+    public void sendEvent(MailEventMessage message) {
+        if (message == null || message.to() == null || message.to().isBlank()) {
+            return;
+        }
+        if (!enabled) {
+            log.info("[mail TẮT] Không gửi thư sự kiện {} tới {}: {}",
+                    message.kind(), message.to(), message.subject());
+            return;
+        }
+        String textPart = MailTemplates.eventText(appName, message);
+        String htmlPart = MailTemplates.eventHtml(appName, logoSrc(), message);
+        try {
+            sendMultipart(message.to(), message.subject(), textPart, htmlPart);
+            log.info("Đã gửi thư sự kiện {} tới {}", message.kind(), message.to());
+        } catch (MailException e) {
+            log.warn("Không gửi được thư sự kiện {} tới {}: {}",
+                    message.kind(), message.to(), e.getMessage());
+        }
+    }
+
     private void sendMultipart(String to, String subject, String textPart, String htmlPart) {
         MimeMessage mime = mailSender.createMimeMessage();
         try {

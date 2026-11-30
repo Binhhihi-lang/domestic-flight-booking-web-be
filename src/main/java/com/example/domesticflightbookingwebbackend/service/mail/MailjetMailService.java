@@ -156,6 +156,30 @@ public class MailjetMailService implements MailService {
         }
     }
 
+    @Override
+    public void sendEvent(MailEventMessage message) {
+        if (message == null || message.to() == null || message.to().isBlank()) {
+            return;
+        }
+        if (!isConfigured()) {
+            log.info("[mailjet TẮT/CHƯA ĐỦ KHÓA] Không gửi thư sự kiện {} tới {}: {}",
+                    message.kind(), message.to(), message.subject());
+            return;
+        }
+        String textPart = MailTemplates.eventText(appName, message);
+        String htmlPart = MailTemplates.eventHtml(appName, logoUrl, message);
+        try {
+            sendViaMailjet(message.to(), message.fullName(), message.subject(), textPart, htmlPart);
+            log.info("Đã gửi thư sự kiện {} qua Mailjet tới {}", message.kind(), message.to());
+        } catch (RestClientResponseException e) {
+            log.warn("Mailjet trả lỗi HTTP {} khi gửi thư sự kiện {} tới {}: {}",
+                    e.getStatusCode().value(), message.kind(), message.to(), e.getResponseBodyAsString());
+        } catch (RestClientException e) {
+            log.warn("Không gửi được thư sự kiện {} qua Mailjet tới {}: {}",
+                    message.kind(), message.to(), e.getMessage());
+        }
+    }
+
     private void sendViaMailjet(
             String toEmail,
             String toName,

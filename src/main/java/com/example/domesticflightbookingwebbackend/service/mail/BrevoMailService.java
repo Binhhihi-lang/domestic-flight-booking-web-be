@@ -153,6 +153,30 @@ public class BrevoMailService implements MailService {
         }
     }
 
+    @Override
+    public void sendEvent(MailEventMessage message) {
+        if (message == null || message.to() == null || message.to().isBlank()) {
+            return;
+        }
+        if (!isConfigured()) {
+            log.info("[brevo TẮT/CHƯA CÓ BREVO_API_KEY] Không gửi thư sự kiện {} tới {}: {}",
+                    message.kind(), message.to(), message.subject());
+            return;
+        }
+        String textContent = MailTemplates.eventText(appName, message);
+        String htmlContent = MailTemplates.eventHtml(appName, logoUrl, message);
+        try {
+            sendViaBrevo(message.to(), message.fullName(), message.subject(), textContent, htmlContent);
+            log.info("Đã gửi thư sự kiện {} qua Brevo tới {}", message.kind(), message.to());
+        } catch (RestClientResponseException e) {
+            log.warn("Brevo trả lỗi HTTP {} khi gửi thư sự kiện {} tới {}: {}",
+                    e.getStatusCode().value(), message.kind(), message.to(), e.getResponseBodyAsString());
+        } catch (RestClientException e) {
+            log.warn("Không gửi được thư sự kiện {} qua Brevo tới {}: {}",
+                    message.kind(), message.to(), e.getMessage());
+        }
+    }
+
     private void sendViaBrevo(
             String toEmail,
             String toName,
