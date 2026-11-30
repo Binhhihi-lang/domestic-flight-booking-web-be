@@ -20,6 +20,7 @@ import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -70,7 +71,7 @@ public class VnpayGatewayService {
             return config.getUrl() + "?vnp_TxnRef=" + txnRef + "&vnp_Amount=" + vnpAmount;
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         Map<String, String> vnpParams = new TreeMap<>();
         vnpParams.put("vnp_Version", config.getVersion());
         vnpParams.put("vnp_Command", "pay");

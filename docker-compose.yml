@@ -55,14 +55,13 @@ services:
   backend:
     build: .
     image: vinafly/backend:latest
+    env_file:
+      - .env
     environment:
       SPRING_PROFILES_ACTIVE: docker
-      JWT_SIGNER_KEY: ${JWT_SIGNER_KEY:-docker-demo-signer-key-change-me-0123456789abcdef}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
-      CLOUDINARY_NAME: ${CLOUDINARY_NAME:-}
-      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
-      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
-      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
     ports:
       - "8080:8080"
     depends_on:
