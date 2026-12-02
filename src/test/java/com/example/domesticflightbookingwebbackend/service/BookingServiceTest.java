@@ -70,6 +70,7 @@ class BookingServiceTest {
     private UserVoucherRepository userVoucherRepository;
     private PricingService pricingService;
     private SeatHoldService seatHoldService;
+    private NotificationService notificationService;
     private BookingService service;
 
     @BeforeEach
@@ -88,6 +89,7 @@ class BookingServiceTest {
         userVoucherRepository = mock(UserVoucherRepository.class);
         pricingService = mock(PricingService.class);
         seatHoldService = mock(SeatHoldService.class);
+        notificationService = mock(NotificationService.class);
 
         service = new BookingService(
                 bookingRepository,
@@ -104,10 +106,11 @@ class BookingServiceTest {
                 userVoucherRepository,
                 pricingService,
                 seatHoldService);
+        service.setNotificationService(notificationService);
     }
 
     @Test
-    void create_motChieuHopLe_taoPendingPaymentKemHan15Phut() {
+    void create_motChieuHopLe_taoPendingPaymentKemHanGiuCho() {
         User user = user(1L);
         Flight flight = openFlight(55L, "VN165");
         FareClass fc = fareClass(2L, flight.getAirline());
@@ -171,6 +174,7 @@ class BookingServiceTest {
         assertThat(res.bookingCode()).hasSize(6);
         assertThat(res.totalAmount()).isEqualByComparingTo("1290000.00");
         assertThat(res.paymentExpiresAt()).isAfter(LocalDateTime.now().plusMinutes(14));
+        assertThat(res.paymentExpiresAt()).isBefore(LocalDateTime.now().plusMinutes(16));
         assertThat(res.agencyContact().hotline()).isEqualTo("1900 1234");
     }
 
@@ -342,6 +346,255 @@ class BookingServiceTest {
         assertThatThrownBy(() -> service.cancel(1L, 1049L, null))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("khởi hành");
+    }
+
+    @Test
+    void cancel_confirmedDungHan_huyVeNhaGheVaGuiThongBaoChoKhachVaAdminKemLyDo() {
+        User u = user(1L);
+        Booking booking = new Booking();
+        booking.setId(2050L);
+        booking.setBookingCode("PNR999");
+        booking.setOrderCode("DH2050");
+        booking.setUser(u);
+        booking.setTripType(TripType.ONE_WAY);
+        booking.setStatus(BookingStatus.CONFIRMED);
+        booking.setTotalAmount(new BigDecimal("2500000.00"));
+        booking.setPaymentExpiresAt(LocalDateTime.now().plusMinutes(15));
+
+        Flight flight = openFlight(55L, "9G401_20260701");
+        flight.setScheduledDeparture(LocalDateTime.now().plusDays(2));
+        FareClass fc = fareClass(2L, flight.getAirline());
+        FareRule rule = fareRule(10L, fc);
+
+        BookingSegment seg = new BookingSegment();
+        seg.setId(501L);
+        seg.setBooking(booking);
+        seg.setFlight(flight);
+        seg.setFareClass(fc);
+        seg.setFareRule(rule);
+        seg.setSegmentOrder(1);
+        seg.setFareAmountAtBooking(new BigDecimal("2500000.00"));
+        seg.setPromotionDiscountAmount(BigDecimal.ZERO);
+
+        ETicket ticket = new ETicket();
+        ticket.setId(701L);
+        ticket.setStatus(ETicketStatus.ISSUED);
+
+        when(bookingRepository.findWithUserById(2050L)).thenReturn(Optional.of(booking));
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(2050L)).thenReturn(List.of(seg));
+        when(eTicketRepository.findByBookingIdOrderByIdAsc(2050L)).thenReturn(List.of(ticket));
+        when(userVoucherRepository.findByBookingId(2050L)).thenReturn(Optional.empty());
+        when(passengerRepository.findByBookingIdOrderByIdAsc(2050L)).thenReturn(List.of());
+        when(seatHoldRepository.findByBookingIdOrderByIdAsc(2050L)).thenReturn(List.of());
+        when(bookingBaggageRepository.findByBookingIdOrderByIdAsc(2050L)).thenReturn(List.of());
+
+        BookingDetailResponse res = service.cancel(1L, 2050L, new CancelBookingRequest("Bận việc gia đình đột xuất"));
+
+        assertThat(res.status()).isEqualTo("CANCELLED");
+        assertThat(res.cancelReason()).isEqualTo("Bận việc gia đình đột xuất");
+        assertThat(ticket.getStatus()).isEqualTo(ETicketStatus.CANCELLED);
+        verify(seatHoldService).releaseAllForBooking(2050L);
+        verify(notificationService).notify(
+                org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.eq(com.example.domesticflightbookingwebbackend.entity.NotificationType.BOOKING_CANCELLED),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.contains("Bận việc gia đình đột xuất"),
+                org.mockito.ArgumentMatchers.eq("/account/bookings/2050"),
+                org.mockito.ArgumentMatchers.eq("booking:2050:cancelled"));
+        verify(notificationService).notifyStaffAndAdmins(
+                org.mockito.ArgumentMatchers.eq(com.example.domesticflightbookingwebbackend.entity.NotificationType.BOOKING_CANCELLED),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.contains("Bận việc gia đình đột xuất"),
+                org.mockito.ArgumentMatchers.eq("/admin/bookings/2050"),
+                org.mockito.ArgumentMatchers.eq("booking:2050:cancelled"));
+    }
+
+    @Test
+    void cancel_thieuLyDo_nemBusinessException() {
+        Booking booking = new Booking();
+        booking.setId(1049L);
+        booking.setBookingCode("X7K2MP");
+        booking.setUser(user(1L));
+        booking.setStatus(BookingStatus.CONFIRMED);
+
+        Flight flight = openFlight(55L, "VN165");
+        flight.setScheduledDeparture(LocalDateTime.now().plusDays(2));
+        BookingSegment seg = new BookingSegment();
+        seg.setId(500L);
+        seg.setBooking(booking);
+        seg.setFlight(flight);
+
+        when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(1049L)).thenReturn(List.of(seg));
+
+        assertThatThrownBy(() -> service.cancel(1L, 1049L, new CancelBookingRequest("   ")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("lý do hủy vé");
+    }
+
+    @Test
+    void cancel_quaHanCoLyDo_vanNemBusinessException() {
+        Booking booking = new Booking();
+        booking.setId(1049L);
+        booking.setBookingCode("X7K2MP");
+        booking.setUser(user(1L));
+        booking.setStatus(BookingStatus.CONFIRMED);
+
+        Flight flight = openFlight(55L, "VN165");
+        flight.setScheduledDeparture(LocalDateTime.now().minusMinutes(30));
+        BookingSegment seg = new BookingSegment();
+        seg.setId(500L);
+        seg.setBooking(booking);
+        seg.setFlight(flight);
+
+        when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(1049L)).thenReturn(List.of(seg));
+
+        assertThatThrownBy(() -> service.cancel(1L, 1049L, new CancelBookingRequest("Bận đột xuất")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("khởi hành");
+    }
+
+    @Test
+    void create_ngaySinhSaiDoTuoi_nemBusinessException() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L)));
+
+        BookingRequest adultTooYoung = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(new BookingRequest.PassengerItem(
+                        "Bé An", "MALE", LocalDate.now().minusYears(8), "CHILD".equals("ADULT") ? "CHILD" : "ADULT",
+                        null, "0901234567", "an@example.com")),
+                null);
+        assertThatThrownBy(() -> service.create(1L, adultTooYoung))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("12 tuổi trở lên");
+
+        BookingRequest childTooOld = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(
+                        new BookingRequest.PassengerItem(
+                                "Người Lớn", "MALE", LocalDate.now().minusYears(30), "ADULT",
+                                null, "0901234567", "an@example.com"),
+                        new BookingRequest.PassengerItem(
+                                "Trẻ Quá Tuổi", "FEMALE", LocalDate.now().minusYears(13), "CHILD",
+                                null, null, null)),
+                null);
+        assertThatThrownBy(() -> service.create(1L, childTooOld))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("2 đến 11 tuổi");
+
+        BookingRequest infantTooOld = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(
+                        new BookingRequest.PassengerItem(
+                                "Người Lớn", "MALE", LocalDate.now().minusYears(30), "ADULT",
+                                null, "0901234567", "an@example.com"),
+                        new BookingRequest.PassengerItem(
+                                "Em Bé Quá Tuổi", "FEMALE", LocalDate.now().minusYears(3), "INFANT",
+                                null, null, null)),
+                null);
+        assertThatThrownBy(() -> service.create(1L, infantTooOld))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("dưới 2 tuổi");
+
+        BookingRequest futureDob = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(new BookingRequest.PassengerItem(
+                        "Tương Lai", "MALE", LocalDate.now().plusDays(10), "ADULT",
+                        null, "0901234567", "an@example.com")),
+                null);
+        assertThatThrownBy(() -> service.create(1L, futureDob))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("tương lai");
+
+        BookingRequest over120 = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(new BookingRequest.PassengerItem(
+                        "Quá Tuổi", "MALE", LocalDate.now().minusYears(125), "ADULT",
+                        null, "0901234567", "an@example.com")),
+                null);
+        assertThatThrownBy(() -> service.create(1L, over120))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("120");
+    }
+
+    @Test
+    void create_thayDoiGiaVe_donTruocGiuSnapshotDonSauTinhTheoGiaMoi() {
+        User user = user(1L);
+        Flight flight = openFlight(55L, "VN165");
+        FareClass fc = fareClass(2L, flight.getAirline());
+        FareRule rule = fareRule(10L, fc);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
+        when(fareClassRepository.findById(2L)).thenReturn(Optional.of(fc));
+        when(fareRuleRepository.findActiveRulesByFareClassId(any(), any())).thenReturn(List.of(rule));
+        when(bookingRepository.existsByBookingCode(any())).thenReturn(false);
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> {
+            Booking b = inv.getArgument(0);
+            if (b.getId() == null) b.setId(3001L);
+            return b;
+        });
+        when(bookingSegmentRepository.save(any(BookingSegment.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(passengerRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(seatHoldRepository.findByBookingIdOrderByIdAsc(any())).thenReturn(List.of());
+        when(bookingBaggageRepository.findByBookingIdOrderByIdAsc(any())).thenReturn(List.of());
+        when(userVoucherRepository.findByBookingId(any())).thenReturn(Optional.empty());
+
+        BookingRequest req = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(new BookingRequest.PassengerItem(
+                        "Nguyễn Văn An", "MALE", LocalDate.of(1995, 4, 12), "ADULT",
+                        "001195012345", "0901234567", "an@example.com")),
+                null);
+
+        // Lần 1: giá 1.000.000đ
+        when(pricingService.priceSegmentWithBestPromotion(any(), any(), any(), any()))
+                .thenReturn(new PricingService.SegmentPricingResult(
+                        new BigDecimal("1000000.00"),
+                        new BigDecimal("1000000.00"),
+                        null,
+                        BigDecimal.ZERO));
+        when(pricingService.computeTotal(any())).thenReturn(new BigDecimal("1000000.00"));
+        BookingDetailResponse firstBooking = service.create(1L, req);
+
+        // Lần 2: giá tăng lên 1.500.000đ -> đơn mới tính 1.500.000đ, đơn cũ vẫn snapshot 1.000.000đ
+        when(pricingService.priceSegmentWithBestPromotion(any(), any(), any(), any()))
+                .thenReturn(new PricingService.SegmentPricingResult(
+                        new BigDecimal("1500000.00"),
+                        new BigDecimal("1500000.00"),
+                        null,
+                        BigDecimal.ZERO));
+        when(pricingService.computeTotal(any())).thenReturn(new BigDecimal("1500000.00"));
+        BookingDetailResponse secondBooking = service.create(1L, req);
+
+        assertThat(firstBooking.fareAmount()).isEqualByComparingTo("1000000.00");
+        assertThat(secondBooking.fareAmount()).isEqualByComparingTo("1500000.00");
+    }
+
+    @Test
+    void listSelf_macDinhSapXepCreatedAtGiamDan() {
+        when(bookingRepository.findAll(
+                org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Booking>>any(),
+                any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of()));
+
+        service.listSelf(1L, new com.example.domesticflightbookingwebbackend.common.ListQuery(), null);
+
+        var pageableCaptor = org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        verify(bookingRepository).findAll(
+                org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Booking>>any(),
+                pageableCaptor.capture());
+
+        var sortOrder = pageableCaptor.getValue().getSort().getOrderFor("createdAt");
+        assertThat(sortOrder).isNotNull();
+        assertThat(sortOrder.getDirection()).isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
     }
 
     @Test

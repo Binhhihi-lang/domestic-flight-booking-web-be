@@ -105,6 +105,17 @@ public interface FlightSeatRepository extends JpaRepository<FlightSeat, Long> {
             """)
     int holdSeatAtomically(@Param("flightSeatId") Long flightSeatId);
 
+    /** Chốt ghế nguyên tử cho hành khách được tự động xếp khi xác nhận thanh toán. */
+    @Modifying
+    @Query("""
+            UPDATE FlightSeat fs
+            SET fs.status = com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.BOOKED,
+                fs.version = fs.version + 1
+            WHERE fs.id = :flightSeatId
+              AND fs.status = com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.AVAILABLE
+            """)
+    int bookSeatAtomically(@Param("flightSeatId") Long flightSeatId);
+
     /** Giải phóng ghế đang HOLD về AVAILABLE. */
     @Modifying
     @Query("""
@@ -115,4 +126,18 @@ public interface FlightSeatRepository extends JpaRepository<FlightSeat, Long> {
               AND fs.status = com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.HOLD
             """)
     int releaseHeldSeat(@Param("flightSeatId") Long flightSeatId);
+
+    /**
+     * Khóa ghế nguyên tử cho Quản trị: chỉ chuyển sang BLOCKED khi ghế vẫn đang AVAILABLE,
+     * tránh khóa đè ghế khách vừa giữ hoặc đã đặt cùng thời điểm.
+     */
+    @Modifying
+    @Query("""
+            UPDATE FlightSeat fs
+            SET fs.status = com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.BLOCKED,
+                fs.version = fs.version + 1
+            WHERE fs.id = :flightSeatId
+              AND fs.status = com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.AVAILABLE
+            """)
+    int blockSeatAtomically(@Param("flightSeatId") Long flightSeatId);
 }

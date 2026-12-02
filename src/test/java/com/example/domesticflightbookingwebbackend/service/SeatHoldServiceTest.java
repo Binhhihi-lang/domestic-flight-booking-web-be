@@ -25,6 +25,7 @@ import com.example.domesticflightbookingwebbackend.repository.FlightSeatReposito
 import com.example.domesticflightbookingwebbackend.repository.PassengerRepository;
 import com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository;
 import com.example.domesticflightbookingwebbackend.repository.UserVoucherRepository;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -41,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -117,6 +119,8 @@ class SeatHoldServiceTest {
         assertThat(res.seatCode()).isEqualTo("7A");
         assertThat(res.surchargeAtBooking()).isEqualByComparingTo("70000.00");
         assertThat(res.status()).isEqualTo("HOLD");
+        assertThat(booking.getPaymentExpiresAt()).isAfter(LocalDateTime.now().plusMinutes(14));
+        assertThat(booking.getPaymentExpiresAt()).isBefore(LocalDateTime.now().plusMinutes(16));
         verify(seatInventoryService).hold(900L);
     }
 
@@ -211,6 +215,31 @@ class SeatHoldServiceTest {
         verify(seatInventoryService).release(900L);
         verify(notificationService).notify(
                 any(), any(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void confirmAll_autoAssignsMissingSeatsWithoutSavingAStaleManagedSeat() {
+        Booking booking = booking(100L, 1L);
+        Passenger passenger = passenger(200L, booking, PassengerType.ADULT);
+        Flight flight = flight(55L, "VN165");
+        BookingSegment segment = segment(booking, flight, SeatClass.ECONOMY);
+        FlightSeat seat = flightSeat(900L, flight, "7A", SeatClass.ECONOMY, BigDecimal.ZERO);
+
+        when(seatHoldRepository.findByBookingIdAndStatusIn(any(), any())).thenReturn(List.of());
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(100L)).thenReturn(List.of(segment));
+        when(passengerRepository.findByBookingIdOrderByIdAsc(100L)).thenReturn(List.of(passenger));
+        when(bookingRepository.findById(100L)).thenReturn(Optional.of(booking));
+        when(flightSeatRepository.findByFlightId(55L)).thenReturn(List.of(seat));
+        when(flightSeatRepository.bookSeatAtomically(900L)).thenReturn(1);
+
+        service.confirmAll(100L);
+
+        assertThat(seat.getStatus()).isEqualTo(FlightSeatStatus.AVAILABLE);
+        verify(flightSeatRepository, never()).save(seat);
+        ArgumentCaptor<SeatHold> holdCaptor = ArgumentCaptor.forClass(SeatHold.class);
+        verify(seatHoldRepository).save(holdCaptor.capture());
+        assertThat(holdCaptor.getValue().getStatus()).isEqualTo(SeatHoldStatus.CONFIRMED);
+        assertThat(holdCaptor.getValue().getFlightSeat()).isSameAs(seat);
     }
 
     private Booking booking(Long id, Long userId) {

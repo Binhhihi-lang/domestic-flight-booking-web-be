@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -94,19 +95,47 @@ class SeatInventoryServiceTest {
     }
 
     @Test
-    void blockAndUnblock_doiTrangThaiThanhCong() {
+    void block_usesAtomicUpdateWithoutMutatingTheManagedSeat() {
         FlightSeat seat = new FlightSeat();
         seat.setId(500L);
         seat.setSeatCode("12A");
         seat.setStatus(FlightSeatStatus.AVAILABLE);
 
         when(flightSeatRepository.findById(500L)).thenReturn(Optional.of(seat));
+        when(flightSeatRepository.blockSeatAtomically(500L)).thenReturn(1);
 
         service.block(500L);
-        assertThat(seat.getStatus()).isEqualTo(FlightSeatStatus.BLOCKED);
+        assertThat(seat.getStatus()).isEqualTo(FlightSeatStatus.AVAILABLE);
+        verify(flightSeatRepository, never()).save(seat);
+    }
+
+    @Test
+    void unblock_doiTrangThaiThanhCong() {
+        FlightSeat seat = new FlightSeat();
+        seat.setId(500L);
+        seat.setSeatCode("12A");
+        seat.setStatus(FlightSeatStatus.BLOCKED);
+
+        when(flightSeatRepository.findById(500L)).thenReturn(Optional.of(seat));
 
         service.unblock(500L);
         assertThat(seat.getStatus()).isEqualTo(FlightSeatStatus.AVAILABLE);
+        verify(flightSeatRepository).save(seat);
+    }
+
+    @Test
+    void block_khiKhachVuaGiuCungLuc_nemBusinessException() {
+        FlightSeat seat = new FlightSeat();
+        seat.setId(502L);
+        seat.setSeatCode("12C");
+        seat.setStatus(FlightSeatStatus.AVAILABLE);
+
+        when(flightSeatRepository.findById(502L)).thenReturn(Optional.of(seat));
+        when(flightSeatRepository.blockSeatAtomically(502L)).thenReturn(0);
+
+        assertThatThrownBy(() -> service.block(502L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("vừa được khách giữ hoặc đã bán");
     }
 
     @Test
@@ -161,6 +190,51 @@ class SeatInventoryServiceTest {
 
         assertThat(service.hold(900L)).isTrue();
         assertThat(service.hold(901L)).isFalse();
+    }
+
+    @Test
+    void reconcileSeatStatuses_nhaGheHoldMoCoiVaDongBoConfirmedThanhBooked() {
+        var seatHoldRepo = mock(com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository.class);
+        service.setSeatHoldRepository(seatHoldRepo);
+
+        Aircraft aircraft = aircraft(3L, "VN-A321-05", 2);
+        Flight flight = flight(55L, "VN165", aircraft);
+        SeatType eco = seatType(1L, "ECO", SeatClass.ECONOMY, BigDecimal.ZERO);
+
+        FlightSeat orphanHoldSeat = new FlightSeat();
+        orphanHoldSeat.setId(901L);
+        orphanHoldSeat.setFlight(flight);
+        orphanHoldSeat.setAircraftSeat(aircraftSeat(11L, aircraft, eco, 1, "A"));
+        orphanHoldSeat.setSeatCode("1A");
+        orphanHoldSeat.setStatus(FlightSeatStatus.HOLD);
+
+        FlightSeat soldSeat = new FlightSeat();
+        soldSeat.setId(902L);
+        soldSeat.setFlight(flight);
+        soldSeat.setAircraftSeat(aircraftSeat(12L, aircraft, eco, 1, "B"));
+        soldSeat.setSeatCode("1B");
+        soldSeat.setStatus(FlightSeatStatus.HOLD);
+
+        var confirmedBooking = new com.example.domesticflightbookingwebbackend.entity.Booking();
+        confirmedBooking.setId(1049L);
+        confirmedBooking.setStatus(com.example.domesticflightbookingwebbackend.entity.BookingStatus.CONFIRMED);
+
+        var confirmedHold = new com.example.domesticflightbookingwebbackend.entity.SeatHold();
+        confirmedHold.setId(77L);
+        confirmedHold.setBooking(confirmedBooking);
+        confirmedHold.setFlightSeat(soldSeat);
+        confirmedHold.setStatus(com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.CONFIRMED);
+
+        when(seatHoldRepo.findByFlightIdAndStatusIn(
+                org.mockito.ArgumentMatchers.eq(55L), anyList()))
+                .thenReturn(List.of(confirmedHold));
+        when(flightSeatRepository.findByFlightId(55L))
+                .thenReturn(List.of(orphanHoldSeat, soldSeat));
+
+        service.reconcileSeatStatuses(55L);
+
+        assertThat(orphanHoldSeat.getStatus()).isEqualTo(FlightSeatStatus.AVAILABLE);
+        assertThat(soldSeat.getStatus()).isEqualTo(FlightSeatStatus.BOOKED);
     }
 
     private Aircraft aircraft(Long id, String code, int capacity) {

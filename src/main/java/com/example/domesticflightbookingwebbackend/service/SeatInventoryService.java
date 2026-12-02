@@ -102,7 +102,7 @@ public class SeatInventoryService {
     @Transactional
     public FlightSeatMapResponse getSeatMap(Long flightId) {
         Flight flight = findFlightOrThrow(flightId);
-        releaseExpiredHoldsForFlight(flightId);
+        reconcileSeatStatuses(flightId);
         List<FlightSeat> seats = flightSeatRepository.findByFlightId(flightId);
         if (seats.isEmpty()) {
             generateInventory(flightId);
@@ -112,29 +112,95 @@ public class SeatInventoryService {
     }
 
     /**
-     * Nhả ghế của các lượt giữ đã quá {@code hold_expires_at} ngay khi có người mở sơ đồ ghế,
-     * thay vì chờ job quét định kỳ — tránh ghế hết hạn vẫn hiện "đang giữ".
+     * Đối soát và đồng bộ trạng thái tồn ghế ({@code flight_seats}) với dữ liệu giữ/bán vé ({@code seat_holds}
+     * và {@code bookings}): nhả ghế giữ đã quá hạn hoặc thuộc đơn đã hủy/hết hạn, đồng bộ ghế của đơn đã xác nhận
+     * sang {@code BOOKED}, và giải phóng ghế {@code HOLD} mồ côi.
      */
-    private void releaseExpiredHoldsForFlight(Long flightId) {
+    @Transactional
+    public void reconcileSeatStatuses(Long flightId) {
         if (seatHoldRepository == null) {
             return;
         }
-        List<com.example.domesticflightbookingwebbackend.entity.SeatHold> expired =
-                seatHoldRepository.findExpiredHoldsForFlight(
+        List<com.example.domesticflightbookingwebbackend.entity.SeatHold> holds =
+                seatHoldRepository.findByFlightIdAndStatusIn(
                         flightId,
-                        com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.HOLD,
-                        java.time.LocalDateTime.now());
-        for (com.example.domesticflightbookingwebbackend.entity.SeatHold hold : expired) {
-            hold.setStatus(com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.RELEASED);
-            seatHoldRepository.save(hold);
+                        List.of(
+                                com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.HOLD,
+                                com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.CONFIRMED));
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.util.Set<Long> activeHoldSeatIds = new java.util.HashSet<>();
+        java.util.Set<Long> confirmedSeatIds = new java.util.HashSet<>();
+        int reconciledCount = 0;
+
+        for (com.example.domesticflightbookingwebbackend.entity.SeatHold hold : holds) {
+            com.example.domesticflightbookingwebbackend.entity.Booking booking = hold.getBooking();
             FlightSeat seat = hold.getFlightSeat();
-            if (seat.getStatus() == FlightSeatStatus.HOLD) {
-                seat.setStatus(FlightSeatStatus.AVAILABLE);
-                flightSeatRepository.save(seat);
+            if (seat == null) {
+                continue;
+            }
+            com.example.domesticflightbookingwebbackend.entity.BookingStatus bStatus =
+                    booking == null ? null : booking.getStatus();
+            boolean bookingInactive = bStatus == com.example.domesticflightbookingwebbackend.entity.BookingStatus.CANCELLED
+                    || bStatus == com.example.domesticflightbookingwebbackend.entity.BookingStatus.EXPIRED;
+
+            if (hold.getStatus() == com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.HOLD) {
+                boolean expired = hold.getHoldExpiresAt() != null && hold.getHoldExpiresAt().isBefore(now);
+                if (expired || bookingInactive) {
+                    hold.setStatus(com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.RELEASED);
+                    seatHoldRepository.save(hold);
+                    if (seat.getStatus() == FlightSeatStatus.HOLD) {
+                        seat.setStatus(FlightSeatStatus.AVAILABLE);
+                        flightSeatRepository.save(seat);
+                    }
+                    reconciledCount++;
+                } else if (bStatus == com.example.domesticflightbookingwebbackend.entity.BookingStatus.CONFIRMED) {
+                    hold.setStatus(com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.CONFIRMED);
+                    seatHoldRepository.save(hold);
+                    if (seat.getStatus() != FlightSeatStatus.BOOKED) {
+                        seat.setStatus(FlightSeatStatus.BOOKED);
+                        flightSeatRepository.save(seat);
+                    }
+                    confirmedSeatIds.add(seat.getId());
+                    reconciledCount++;
+                } else {
+                    activeHoldSeatIds.add(seat.getId());
+                    if (seat.getStatus() == FlightSeatStatus.AVAILABLE) {
+                        seat.setStatus(FlightSeatStatus.HOLD);
+                        flightSeatRepository.save(seat);
+                        reconciledCount++;
+                    }
+                }
+            } else if (hold.getStatus() == com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.CONFIRMED) {
+                if (bookingInactive) {
+                    hold.setStatus(com.example.domesticflightbookingwebbackend.entity.SeatHoldStatus.RELEASED);
+                    seatHoldRepository.save(hold);
+                    if (seat.getStatus() == FlightSeatStatus.BOOKED || seat.getStatus() == FlightSeatStatus.HOLD) {
+                        seat.setStatus(FlightSeatStatus.AVAILABLE);
+                        flightSeatRepository.save(seat);
+                    }
+                    reconciledCount++;
+                } else {
+                    confirmedSeatIds.add(seat.getId());
+                    if (seat.getStatus() != FlightSeatStatus.BOOKED) {
+                        seat.setStatus(FlightSeatStatus.BOOKED);
+                        flightSeatRepository.save(seat);
+                        reconciledCount++;
+                    }
+                }
             }
         }
-        if (!expired.isEmpty()) {
-            log.info("Đã nhả {} ghế quá hạn khi mở sơ đồ ghế chuyến {}", expired.size(), flightId);
+
+        List<FlightSeat> flightSeats = flightSeatRepository.findByFlightId(flightId);
+        for (FlightSeat fs : flightSeats) {
+            if (fs.getStatus() == FlightSeatStatus.HOLD && !activeHoldSeatIds.contains(fs.getId())) {
+                fs.setStatus(confirmedSeatIds.contains(fs.getId()) ? FlightSeatStatus.BOOKED : FlightSeatStatus.AVAILABLE);
+                flightSeatRepository.save(fs);
+                reconciledCount++;
+            }
+        }
+
+        if (reconciledCount > 0) {
+            log.info("Đã đồng bộ {} thay đổi trạng thái ghế trên chuyến {}", reconciledCount, flightId);
         }
     }
 
@@ -145,6 +211,7 @@ public class SeatInventoryService {
     @Transactional
     public FlightSeatMapResponse saveInventory(Long flightId, SeatInventoryRequest request) {
         Flight flight = findFlightOrThrow(flightId);
+        reconcileSeatStatuses(flightId);
         List<FlightSeat> seats = flightSeatRepository.findByFlightId(flightId);
         if (seats.isEmpty()) {
             generateInventory(flightId);
@@ -180,10 +247,14 @@ public class SeatInventoryService {
         return buildSeatMapResponse(flight, seats);
     }
 
-    /** Khóa một ghế vật lý trên chuyến bay (AVAILABLE → BLOCKED). */
+    /** Khóa một ghế vật lý trên chuyến bay (AVAILABLE → BLOCKED) kèm kiểm tra đối soát & cập nhật nguyên tử. */
     @Transactional
     public void block(Long flightSeatId) {
         FlightSeat seat = findSeatOrThrow(flightSeatId);
+        if (seat.getFlight() != null) {
+            reconcileSeatStatuses(seat.getFlight().getId());
+            seat = findSeatOrThrow(flightSeatId);
+        }
         if (seat.getStatus() == FlightSeatStatus.BLOCKED) {
             return;
         }
@@ -191,8 +262,11 @@ public class SeatInventoryService {
             throw new BusinessException("Không thể khóa ghế " + seat.getSeatCode()
                     + " đang ở trạng thái " + seat.getStatus());
         }
-        seat.setStatus(FlightSeatStatus.BLOCKED);
-        flightSeatRepository.save(seat);
+        int updated = flightSeatRepository.blockSeatAtomically(flightSeatId);
+        if (updated == 0) {
+            throw new BusinessException("Ghế " + seat.getSeatCode()
+                    + " vừa được khách giữ hoặc đã bán — không thể khóa");
+        }
         log.info("Đã khóa ghế id={} ({})", flightSeatId, seat.getSeatCode());
     }
 

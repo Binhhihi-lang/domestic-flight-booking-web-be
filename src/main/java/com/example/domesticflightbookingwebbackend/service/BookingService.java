@@ -65,7 +65,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -214,7 +216,8 @@ public class BookingService {
     /** Danh sách đơn đặt vé của chính khách hàng đang đăng nhập ({@code GET /api/bookings}). */
     @Transactional(readOnly = true)
     public PageData<BookingSummaryResponse> listSelf(Long userId, ListQuery query, String status) {
-        Pageable pageable = PageMapper.toPageable(query, "createdAt", SORT_WHITELIST);
+        Pageable pageable = PageMapper.toPageable(
+                query, "createdAt", org.springframework.data.domain.Sort.Direction.DESC, SORT_WHITELIST);
         Specification<Booking> spec = buildSpec(query, status, userId);
         Page<Booking> page = bookingRepository.findAll(spec, pageable);
         return toSummaryPageData(page);
@@ -347,7 +350,8 @@ public class BookingService {
     /** Danh sách toàn bộ đơn đặt vé trên hệ thống cho ADMIN / STAFF ({@code GET /api/admin/bookings}). */
     @Transactional(readOnly = true)
     public PageData<BookingSummaryResponse> listAll(ListQuery query, String status, Long userId) {
-        Pageable pageable = PageMapper.toPageable(query, "createdAt", SORT_WHITELIST);
+        Pageable pageable = PageMapper.toPageable(
+                query, "createdAt", org.springframework.data.domain.Sort.Direction.DESC, SORT_WHITELIST);
         Specification<Booking> spec = buildSpec(query, status, userId);
         Page<Booking> page = bookingRepository.findAll(spec, pageable);
         return toSummaryPageData(page);
@@ -424,27 +428,39 @@ public class BookingService {
             throw new BusinessException("Không thể hủy đơn đặt vé khi chuyến bay của chặng sớm nhất đã đến giờ khởi hành");
         }
 
+        if (cancelReason == null || cancelReason.isBlank()) {
+            throw new BusinessException("Vui lòng nhập lý do hủy vé");
+        }
+
         BookingStatus previousStatus = booking.getStatus();
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setCancelledAt(now);
-        booking.setCancelReason(cancelReason == null || cancelReason.isBlank()
-                ? "Khách hàng yêu cầu hủy vé"
-                : cancelReason.trim());
+        booking.setCancelReason(cancelReason.trim());
         booking.setUpdatedAt(now);
         bookingRepository.save(booking);
 
         releaseResources(booking, previousStatus, now);
-        if (notificationService != null && booking.getUser() != null) {
+        if (notificationService != null) {
             String code = booking.getOrderCode() != null && !booking.getOrderCode().isBlank()
                     ? booking.getOrderCode()
                     : booking.getBookingCode();
-            notificationService.notify(
-                    booking.getUser().getId(),
+            String dedupe = "booking:" + booking.getId() + ":cancelled";
+            if (booking.getUser() != null) {
+                notificationService.notify(
+                        booking.getUser().getId(),
+                        NotificationType.BOOKING_CANCELLED,
+                        "Đơn đặt vé " + code + " đã huỷ",
+                        "Đơn đặt vé " + code + " đã được huỷ (Lý do: " + booking.getCancelReason() + ").",
+                        "/account/bookings/" + booking.getId(),
+                        dedupe);
+            }
+            String customerName = booking.getUser() != null ? booking.getUser().getFullName() : "Khách hàng";
+            notificationService.notifyStaffAndAdmins(
                     NotificationType.BOOKING_CANCELLED,
-                    "Đơn đặt vé " + code + " đã huỷ",
-                    "Đơn đặt vé " + code + " đã được huỷ (" + booking.getCancelReason() + ").",
-                    "/account/bookings/" + booking.getId(),
-                    "booking:" + booking.getId() + ":cancelled");
+                    "Đơn đặt vé " + code + " đã bị huỷ",
+                    customerName + " đã huỷ đơn " + code + ". Lý do: " + booking.getCancelReason(),
+                    "/admin/bookings/" + booking.getId(),
+                    dedupe);
         }
         log.info("Đã hủy đơn đặt vé {} (trạng thái trước khi hủy: {}) — không tự động hoàn tiền",
                 booking.getBookingCode(), previousStatus);
@@ -613,8 +629,10 @@ public class BookingService {
         }
         int adults = 0;
         int infants = 0;
+        LocalDate today = LocalDate.now();
         for (BookingRequest.PassengerItem p : passengers) {
             PassengerType type = PassengerType.valueOf(p.passengerType().trim().toUpperCase());
+            validatePassengerAge(type, p.birthDate(), today);
             if (type == PassengerType.ADULT) {
                 adults++;
             } else if (type == PassengerType.INFANT) {
@@ -626,6 +644,37 @@ public class BookingService {
         }
         if (infants > adults) {
             throw new BusinessException("Số lượng em bé (INFANT) không được vượt quá số lượng người lớn (ADULT)");
+        }
+    }
+
+    /** Tuổi suy từ ngày sinh phải khớp loại hành khách: ADULT ≥ 12, CHILD 2–11, INFANT &lt; 2. */
+    private void validatePassengerAge(PassengerType type, LocalDate birthDate, LocalDate today) {
+        if (birthDate == null) {
+            throw new BusinessException("Ngày sinh hành khách không được để trống");
+        }
+        if (birthDate.isAfter(today)) {
+            throw new BusinessException("Ngày sinh hành khách không được ở tương lai");
+        }
+        long age = ChronoUnit.YEARS.between(birthDate, today);
+        if (age > 120) {
+            throw new BusinessException("Ngày sinh hành khách không hợp lệ (tuổi tối đa là 120)");
+        }
+        switch (type) {
+            case ADULT -> {
+                if (age < 12) {
+                    throw new BusinessException("Hành khách người lớn (ADULT) phải từ 12 tuổi trở lên");
+                }
+            }
+            case CHILD -> {
+                if (age < 2 || age >= 12) {
+                    throw new BusinessException("Hành khách trẻ em (CHILD) phải từ 2 đến 11 tuổi");
+                }
+            }
+            case INFANT -> {
+                if (age >= 2) {
+                    throw new BusinessException("Hành khách em bé (INFANT) phải dưới 2 tuổi");
+                }
+            }
         }
     }
 
@@ -775,6 +824,8 @@ public class BookingService {
                 arrCity == null ? null : arrCity.getCityName(),
                 f.getScheduledDeparture(),
                 f.getScheduledArrival(),
+                f.getOperationStatus() == null ? null : f.getOperationStatus().name(),
+                f.getStatusReason(),
                 fc.getFareClassCode(),
                 fc.getFareClassName(),
                 fc.getSeatClass().name()
@@ -824,6 +875,8 @@ public class BookingService {
                             arr.getCity() == null ? null : arr.getCity().getCityName(),
                             f.getScheduledDeparture(),
                             f.getScheduledArrival(),
+                            f.getOperationStatus() == null ? null : f.getOperationStatus().name(),
+                            f.getStatusReason(),
                             fc.getId(),
                             fc.getFareClassCode(),
                             fc.getFareClassName(),

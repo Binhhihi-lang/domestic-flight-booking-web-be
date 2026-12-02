@@ -226,7 +226,8 @@ public class SeatHoldService {
 
     /**
      * Xác nhận toàn bộ ghế đang HOLD của đơn đặt vé sang CONFIRMED và ghế vật lý sang BOOKED
-     * (gọi khi thanh toán thành công ở Phase 3B).
+     * (gọi khi thanh toán thành công ở Phase 3B). Nếu hành khách (không phải INFANT) chưa chọn
+     * ghế trên chặng nào, tự động cấp một ghế trống phù hợp khoang để tồn ghế luôn đồng bộ.
      */
     @Transactional
     public void confirmAll(Long bookingId) {
@@ -239,6 +240,73 @@ public class SeatHoldService {
             flightSeatRepository.save(fs);
         }
         seatHoldRepository.saveAll(holds);
+        assignMissingSeatsOnConfirm(bookingId);
+    }
+
+    private void assignMissingSeatsOnConfirm(Long bookingId) {
+        List<BookingSegment> segments = bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(bookingId);
+        List<Passenger> passengers = passengerRepository.findByBookingIdOrderByIdAsc(bookingId);
+        if (segments == null || segments.isEmpty() || passengers == null || passengers.isEmpty()) {
+            return;
+        }
+        List<SeatHold> existingConfirmed = seatHoldRepository.findByBookingIdAndStatusIn(
+                bookingId, List.of(SeatHoldStatus.CONFIRMED, SeatHoldStatus.HOLD));
+        java.util.Set<String> assignedKeys = new java.util.HashSet<>();
+        for (SeatHold sh : existingConfirmed) {
+            if (sh.getFlightSeat() != null && sh.getFlightSeat().getFlight() != null && sh.getPassenger() != null) {
+                assignedKeys.add(sh.getFlightSeat().getFlight().getId() + ":" + sh.getPassenger().getId());
+            }
+        }
+
+        Booking booking = bookingRepository.findById(bookingId).orElse(null);
+        LocalDateTime now = LocalDateTime.now();
+
+        for (BookingSegment seg : segments) {
+            if (seg.getFlight() == null || seg.getFareClass() == null) {
+                continue;
+            }
+            Long flightId = seg.getFlight().getId();
+            SeatClass targetCabin = seg.getFareClass().getSeatClass();
+            List<Passenger> needSeats = passengers.stream()
+                    .filter(p -> p.getPassengerType() != PassengerType.INFANT)
+                    .filter(p -> !assignedKeys.contains(flightId + ":" + p.getId()))
+                    .toList();
+            if (needSeats.isEmpty()) {
+                continue;
+            }
+            List<FlightSeat> flightSeats = flightSeatRepository.findByFlightId(flightId);
+            if (flightSeats == null || flightSeats.isEmpty()) {
+                continue;
+            }
+            List<FlightSeat> candidates = flightSeats.stream()
+                    .filter(fs -> fs.getStatus() == FlightSeatStatus.AVAILABLE)
+                    .filter(fs -> fs.getAircraftSeat() != null
+                            && fs.getAircraftSeat().getSeatType() != null
+                            && fs.getAircraftSeat().getSeatType().getSeatClass() == targetCabin)
+                    .sorted(java.util.Comparator
+                            .comparing((FlightSeat fs) -> fs.getAircraftSeat().getSeatRow())
+                            .thenComparing(fs -> fs.getAircraftSeat().getSeatColumn()))
+                    .toList();
+
+            int idx = 0;
+            for (Passenger pax : needSeats) {
+                while (idx < candidates.size()) {
+                    FlightSeat seat = candidates.get(idx++);
+                    if (flightSeatRepository.bookSeatAtomically(seat.getId()) == 1) {
+                        SeatHold autoHold = new SeatHold();
+                        autoHold.setBooking(booking != null ? booking : seg.getBooking());
+                        autoHold.setFlightSeat(seat);
+                        autoHold.setPassenger(pax);
+                        autoHold.setHoldExpiresAt(now);
+                        autoHold.setStatus(SeatHoldStatus.CONFIRMED);
+                        autoHold.setSurchargeAtBooking(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+                        seatHoldRepository.save(autoHold);
+                        assignedKeys.add(flightId + ":" + pax.getId());
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     /**

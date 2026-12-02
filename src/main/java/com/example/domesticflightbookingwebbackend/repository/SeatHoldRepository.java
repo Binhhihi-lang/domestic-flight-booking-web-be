@@ -33,7 +33,8 @@ public interface SeatHoldRepository extends JpaRepository<SeatHold, Long> {
     java.util.Optional<SeatHold> findFirstByFlightSeatIdAndStatusAndHoldExpiresAtBefore(
             Long flightSeatId, SeatHoldStatus status, LocalDateTime now);
 
-    /** Lượt giữ ghế đã hết hạn của riêng một chuyến bay — dùng để nhả ghế ngay khi đọc sơ đồ ghế. */    @EntityGraph(attributePaths = {"booking", "flightSeat"})
+    /** Lượt giữ ghế đã hết hạn của riêng một chuyến bay — dùng để nhả ghế ngay khi đọc sơ đồ ghế. */
+    @EntityGraph(attributePaths = {"booking", "flightSeat"})
     @org.springframework.data.jpa.repository.Query("""
             SELECT sh FROM SeatHold sh
             WHERE sh.flightSeat.flight.id = :flightId
@@ -44,4 +45,15 @@ public interface SeatHoldRepository extends JpaRepository<SeatHold, Long> {
             @org.springframework.data.repository.query.Param("flightId") Long flightId,
             @org.springframework.data.repository.query.Param("status") SeatHoldStatus status,
             @org.springframework.data.repository.query.Param("now") LocalDateTime now);
+
+    /** Toàn bộ lượt giữ/xác nhận ghế của một chuyến bay — dùng đối soát đồng bộ với tồn ghế. */
+    @EntityGraph(attributePaths = {"booking", "flightSeat"})
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT sh FROM SeatHold sh
+            WHERE sh.flightSeat.flight.id = :flightId
+              AND sh.status IN :statuses
+            """)
+    List<SeatHold> findByFlightIdAndStatusIn(
+            @org.springframework.data.repository.query.Param("flightId") Long flightId,
+            @org.springframework.data.repository.query.Param("statuses") Collection<SeatHoldStatus> statuses);
 }
