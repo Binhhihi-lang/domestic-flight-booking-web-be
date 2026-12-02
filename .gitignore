@@ -1,6 +1,7 @@
 HELP.md
 target/
 uploads/
+backups/
 
 ### Env ###
 # Chặn MỌI biến thể của file env chứa bí mật — không chỉ đúng tên ".env".
