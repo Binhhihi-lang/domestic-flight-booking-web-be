@@ -103,8 +103,17 @@ class DashboardServiceTest {
         when(row.getHeldSeats()).thenReturn(5L);
         when(row.getAvailableSeats()).thenReturn(5L);
 
-        when(flightSeatRepository.findTopHighDemandFlights(any(), any())).thenReturn(List.of(row));
-        when(flightRepository.findWithDetailsByIdIn(List.of(77L))).thenReturn(List.of(hot));
+        Flight under = flightDetail(78L, "VN166_20261205", 1L, "VN", "Vietnam Airlines",
+                "HAN", "Hà Nội", "SGN", "TP.HCM");
+        FlightSeatRepository.HighDemandFlightSeatRow underRow = mock(FlightSeatRepository.HighDemandFlightSeatRow.class);
+        when(underRow.getFlightId()).thenReturn(78L);
+        when(underRow.getTotalSeats()).thenReturn(180L);
+        when(underRow.getBookedSeats()).thenReturn(150L);
+        when(underRow.getHeldSeats()).thenReturn(10L);
+        when(underRow.getAvailableSeats()).thenReturn(20L); // 88.9% < 95% -> phải bị loại
+
+        when(flightSeatRepository.findTopHighDemandFlights(any(), any())).thenReturn(List.of(row, underRow));
+        when(flightRepository.findWithDetailsByIdIn(List.of(77L, 78L))).thenReturn(List.of(hot, under));
         when(flightRepository.findFlightsInWindow(any(), any())).thenReturn(List.of());
         when(bookingRepository.findAll()).thenReturn(List.of());
         when(paymentRepository.findAll()).thenReturn(List.of());
