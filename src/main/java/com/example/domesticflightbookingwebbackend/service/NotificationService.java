@@ -239,8 +239,6 @@ public class NotificationService {
                 notify(b.getUser().getId(), NotificationType.BOOKING_PAYMENT_EXPIRING,
                         title, body, "/account/bookings/" + b.getId(), dedupe);
             }
-            notifyStaffAndAdmins(NotificationType.BOOKING_PAYMENT_EXPIRING,
-                    title, body, "/admin/bookings/" + b.getId(), dedupe);
         }
 
         // 2. VOUCHER_EXPIRING (còn <= 3 ngày — BR-NOTI-06: chỉ gửi đúng 1 lần mỗi user_voucher)
@@ -256,7 +254,7 @@ public class NotificationService {
                     NotificationType.VOUCHER_EXPIRING,
                     "Voucher " + uv.getVoucher().getVoucherName() + " sắp hết hạn trong 3 ngày",
                     "Hãy sử dụng voucher trước ngày " + uv.getVoucher().getEndDate() + " để nhận ưu đãi.",
-                    "/account/vouchers",
+                    "/account/vouchers/" + uv.getId(),
                     dedupe);
         }
     }

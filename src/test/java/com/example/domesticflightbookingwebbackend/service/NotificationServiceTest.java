@@ -3,6 +3,8 @@ package com.example.domesticflightbookingwebbackend.service;
 import com.example.domesticflightbookingwebbackend.common.ListQuery;
 import com.example.domesticflightbookingwebbackend.common.PageData;
 import com.example.domesticflightbookingwebbackend.dto.response.notification.NotificationResponse;
+import com.example.domesticflightbookingwebbackend.entity.Booking;
+import com.example.domesticflightbookingwebbackend.entity.BookingStatus;
 import com.example.domesticflightbookingwebbackend.entity.Notification;
 import com.example.domesticflightbookingwebbackend.entity.NotificationType;
 import com.example.domesticflightbookingwebbackend.entity.User;
@@ -23,10 +25,13 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -135,6 +140,33 @@ class NotificationServiceTest {
 
         assertThat(res.items()).hasSize(1);
         assertThat(res.items().get(0).type()).isEqualTo("ETICKET_ISSUED");
+    }
+
+    @Test
+    void scanAndNotifyExpiringItems_chiGuiThongBaoChoChuDonDatVe() {
+        User customer = user(1L);
+        User admin = user(2L);
+        Booking booking = new Booking();
+        booking.setId(42L);
+        booking.setBookingCode("PNR42");
+        booking.setOrderCode("DH42");
+        booking.setUser(customer);
+        booking.setStatus(BookingStatus.PENDING_PAYMENT);
+        booking.setPaymentExpiresAt(LocalDateTime.now().plusMinutes(3));
+
+        when(bookingRepository.findByStatusAndPaymentExpiresAtBetween(
+                eq(BookingStatus.PENDING_PAYMENT), any(LocalDateTime.class), any(LocalDateTime.class)))
+                .thenReturn(List.of(booking));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(admin));
+        when(userRepository.findByRoleNameInAndIsActiveTrueAndIsDeletedFalse(anyList()))
+                .thenReturn(List.of(admin));
+
+        service.scanAndNotifyExpiringItems();
+
+        var savedNotification = forClass(Notification.class);
+        verify(notificationRepository, times(1)).save(savedNotification.capture());
+        assertThat(savedNotification.getValue().getUser().getId()).isEqualTo(customer.getId());
     }
 
     @Test
