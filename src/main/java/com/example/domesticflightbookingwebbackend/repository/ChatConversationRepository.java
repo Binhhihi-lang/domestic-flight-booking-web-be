@@ -77,4 +77,13 @@ public interface ChatConversationRepository
               AND c.isDeleted = false
             """)
     long sumUnreadForCustomer(@Param("customerId") Long customerId);
+
+    @Query("""
+            SELECT COALESCE(SUM(c.unreadStaffCount), 0)
+            FROM ChatConversation c
+            WHERE c.assignedStaff.id = :staffId
+              AND c.status = com.example.domesticflightbookingwebbackend.entity.ChatConversationStatus.OPEN
+              AND c.isDeleted = false
+            """)
+    long sumUnreadForStaff(@Param("staffId") Long staffId);
 }

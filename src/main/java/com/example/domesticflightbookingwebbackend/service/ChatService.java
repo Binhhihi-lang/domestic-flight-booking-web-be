@@ -3,11 +3,15 @@ package com.example.domesticflightbookingwebbackend.service;
 import com.example.domesticflightbookingwebbackend.common.ListQuery;
 import com.example.domesticflightbookingwebbackend.common.PageData;
 import com.example.domesticflightbookingwebbackend.common.PageMapper;
+import com.example.domesticflightbookingwebbackend.dto.request.chat.ChatTypingRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.chat.CreateConversationRequest;
+import com.example.domesticflightbookingwebbackend.dto.request.chat.ReassignConversationRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.chat.SendChatMessageRequest;
+import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatAgentResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatConversationResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatEventMessage;
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatMessageResponse;
+import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatUnreadCountResponse;
 import com.example.domesticflightbookingwebbackend.entity.Booking;
 import com.example.domesticflightbookingwebbackend.entity.ChatConversation;
 import com.example.domesticflightbookingwebbackend.entity.ChatConversationStatus;
@@ -451,6 +455,160 @@ public class ChatService {
         broadcastQueueEvent(event);
 
         return msgResp;
+    }
+
+    /**
+     * Phát trạng thái đang nhập (typing) tới kênh hội thoại — không lưu xuống database.
+     */
+    @Transactional(readOnly = true)
+    public void sendTyping(Long senderId, boolean isSupport, ChatTypingRequest request) {
+        if (request == null || request.conversationId() == null) {
+            return;
+        }
+        User sender = loadActiveUser(senderId);
+        ChatConversation conversation = loadConversationOrThrow(request.conversationId());
+        ensureCanViewConversation(conversation, senderId, isSupport);
+
+        String roleName = isSupport
+                ? (sender.getRole() != null ? sender.getRole().getName() : ChatSenderRole.STAFF.name())
+                : ChatSenderRole.CUSTOMER.name();
+        boolean typing = Boolean.TRUE.equals(request.isTyping());
+        broadcastConversationEvent(
+                conversation.getId(),
+                ChatEventMessage.typing(conversation.getId(), sender.getId(), sender.getFullName(), roleName, typing));
+    }
+
+    /**
+     * Đánh dấu đã đọc các tin nhắn từ phía đối diện, đặt lại bộ đếm chưa đọc về 0,
+     * đồng thời phát {@code READ_RECEIPT} vào hội thoại và {@code CONVERSATION_UPDATED} tới hàng chờ.
+     */
+    @Transactional
+    public void markAsRead(Long conversationId, Long readerId, boolean isSupport) {
+        User reader = loadActiveUser(readerId);
+        ChatConversation conversation = loadConversationOrThrow(conversationId);
+        ensureCanViewConversation(conversation, readerId, isSupport);
+
+        LocalDateTime now = LocalDateTime.now();
+        if (isSupport) {
+            messageRepository.markMessagesRead(conversationId, List.of(ChatSenderRole.CUSTOMER), now);
+            conversation.setUnreadStaffCount(0);
+        } else {
+            messageRepository.markMessagesRead(
+                    conversationId, List.of(ChatSenderRole.STAFF, ChatSenderRole.ADMIN), now);
+            conversation.setUnreadCustomerCount(0);
+        }
+        conversation.setUpdatedAt(now);
+        conversation = conversationRepository.save(conversation);
+
+        String roleName = isSupport
+                ? (reader.getRole() != null ? reader.getRole().getName() : ChatSenderRole.STAFF.name())
+                : ChatSenderRole.CUSTOMER.name();
+        ChatConversationResponse convResp = chatMapper.toConversationResponse(conversation);
+
+        broadcastConversationEvent(
+                conversationId,
+                ChatEventMessage.readReceipt(conversationId, reader.getId(), reader.getFullName(), roleName));
+        broadcastQueueEvent(ChatEventMessage.conversationEvent(
+                "CONVERSATION_UPDATED", convResp, reader.getId(), reader.getFullName(), roleName));
+    }
+
+    /**
+     * Trả về số tin nhắn chưa đọc cho khách hàng hoặc số hội thoại đang chờ / chưa đọc cho nhân viên.
+     */
+    @Transactional(readOnly = true)
+    public ChatUnreadCountResponse getUnreadCount(Long currentUserId, boolean isSupport) {
+        if (isSupport) {
+            long waitingCount = conversationRepository.countByStatusAndIsDeletedFalse(ChatConversationStatus.WAITING);
+            long unreadCount = conversationRepository.sumUnreadForStaff(currentUserId);
+            return new ChatUnreadCountResponse(unreadCount, waitingCount);
+        }
+        long unreadCount = conversationRepository.sumUnreadForCustomer(currentUserId);
+        return new ChatUnreadCountResponse(unreadCount, 0L);
+    }
+
+    /**
+     * Quản trị viên chuyển giao hội thoại (từ {@code WAITING} hoặc {@code OPEN}) sang nhân viên khác.
+     */
+    @Transactional
+    public ChatConversationResponse reassignConversation(
+            Long conversationId, Long adminId, ReassignConversationRequest request) {
+        User admin = loadActiveSupportUser(adminId);
+        User targetStaff = loadActiveSupportUser(request.targetStaffId());
+        ChatConversation conversation = loadConversationOrThrow(conversationId);
+
+        if (conversation.getStatus() == ChatConversationStatus.CLOSED) {
+            throw new AppException(ErrorCode.BUSINESS_RULE_VIOLATION, "Hội thoại đã đóng, không thể chuyển giao");
+        }
+        if (conversation.getStatus() == ChatConversationStatus.OPEN
+                && conversation.getAssignedStaff() != null
+                && conversation.getAssignedStaff().getId().equals(targetStaff.getId())) {
+            throw new AppException(ErrorCode.BUSINESS_RULE_VIOLATION, "Hội thoại đang do nhân viên này phụ trách");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        conversation.setAssignedStaff(targetStaff);
+        conversation.setStatus(ChatConversationStatus.OPEN);
+        conversation.setAssignedAt(now);
+        conversation.setUpdatedAt(now);
+        conversation = conversationRepository.save(conversation);
+
+        ChatMessage notice = createSystemNotice(
+                conversation,
+                "Quản trị viên " + admin.getFullName() + " đã chuyển giao hội thoại cho nhân viên "
+                        + targetStaff.getFullName() + ".");
+
+        ChatConversationResponse convResp = chatMapper.toConversationResponse(conversation);
+        ChatMessageResponse msgResp = chatMapper.toMessageResponse(notice, null);
+
+        broadcastConversationEvent(conversationId, ChatEventMessage.messageNew(convResp, msgResp));
+        broadcastQueueEvent(ChatEventMessage.conversationEvent(
+                "CONVERSATION_ASSIGNED", convResp, admin.getId(), admin.getFullName(), admin.getRole().getName()));
+
+        return convResp;
+    }
+
+    /**
+     * Danh sách nhân viên {@code STAFF}/{@code ADMIN} đang hoạt động kèm trạng thái trực tuyến
+     * và số hội thoại {@code OPEN} hiện tại để Admin chọn chuyển giao.
+     */
+    @Transactional(readOnly = true)
+    public List<ChatAgentResponse> listSupportAgents() {
+        List<User> agents = userRepository.findByRoleNameInAndIsActiveTrueAndIsDeletedFalse(List.of("STAFF", "ADMIN"));
+        if (agents.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Long> onlineIds = chatPresenceService.getOnlineStaffIds();
+        List<Long> agentIds = agents.stream().map(User::getId).toList();
+        Map<Long, Long> openCounts = new HashMap<>();
+        for (Object[] row : conversationRepository.countOpenConversationsByStaffIds(agentIds)) {
+            openCounts.put((Long) row[0], (Long) row[1]);
+        }
+
+        return agents.stream()
+                .map(u -> {
+                    boolean isOnline = onlineIds.contains(u.getId());
+                    long openCount = openCounts.getOrDefault(u.getId(), 0L);
+                    String role = u.getRole() != null ? u.getRole().getName() : "STAFF";
+                    return new ChatAgentResponse(
+                            u.getId(),
+                            u.getFullName(),
+                            u.getEmail(),
+                            u.getAvatarUrl(),
+                            role,
+                            isOnline,
+                            isOnline,
+                            openCount,
+                            openCount);
+                })
+                .sorted((a, b) -> {
+                    int onlineCmp = Boolean.compare(b.online(), a.online());
+                    if (onlineCmp != 0) {
+                        return onlineCmp;
+                    }
+                    return Long.compare(a.openConversationCount(), b.openConversationCount());
+                })
+                .toList();
     }
 
     /**

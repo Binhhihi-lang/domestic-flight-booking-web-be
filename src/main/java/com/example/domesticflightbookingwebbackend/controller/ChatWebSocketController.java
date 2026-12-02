@@ -1,5 +1,7 @@
 package com.example.domesticflightbookingwebbackend.controller;
 
+import com.example.domesticflightbookingwebbackend.dto.request.chat.ChatReadRequest;
+import com.example.domesticflightbookingwebbackend.dto.request.chat.ChatTypingRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.chat.SendChatMessageRequest;
 import com.example.domesticflightbookingwebbackend.exception.AppException;
 import com.example.domesticflightbookingwebbackend.exception.ErrorCode;
@@ -28,6 +30,22 @@ public class ChatWebSocketController {
         Long senderId = Long.valueOf(auth.getName());
         boolean isSupport = hasAuthority(auth, "CHAT_SUPPORT_REPLY");
         chatService.sendMessage(senderId, isSupport, request);
+    }
+
+    @MessageMapping("/chat.typing")
+    public void handleTyping(@Valid @Payload ChatTypingRequest request, Principal principal) {
+        Authentication auth = requireAuthentication(principal);
+        Long senderId = Long.valueOf(auth.getName());
+        boolean isSupport = hasAuthority(auth, "CHAT_SUPPORT_READ");
+        chatService.sendTyping(senderId, isSupport, request);
+    }
+
+    @MessageMapping("/chat.read")
+    public void handleRead(@Valid @Payload ChatReadRequest request, Principal principal) {
+        Authentication auth = requireAuthentication(principal);
+        Long readerId = Long.valueOf(auth.getName());
+        boolean isSupport = hasAuthority(auth, "CHAT_SUPPORT_READ");
+        chatService.markAsRead(request.conversationId(), readerId, isSupport);
     }
 
     private Authentication requireAuthentication(Principal principal) {
