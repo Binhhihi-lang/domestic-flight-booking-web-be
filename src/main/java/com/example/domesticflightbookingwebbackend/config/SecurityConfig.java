@@ -59,6 +59,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
 
                         // Callback từ cổng thanh toán (VNPay / payOS / VietQR / Mock Gateway) — xác thực bằng chữ ký/idempotency
+                        .requestMatchers(HttpMethod.GET, "/api/payments/config").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/payments/callback").permitAll()
                         .requestMatchers("/api/payments/vnpay/return", "/api/payments/vnpay/ipn").permitAll()
                         .requestMatchers("/api/payments/payos/return", "/api/payments/payos/cancel", "/api/payments/payos/webhook").permitAll()

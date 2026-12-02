@@ -50,6 +50,16 @@ public class PaymentController {
                         paymentService.create(currentUserId, bookingId, request)));
     }
 
+    /**
+     * Cấu hình thanh toán cho FE — cho biết môi trường hiện tại có bật
+     * "xác nhận thanh toán nhanh" (giả lập) hay không.
+     */
+    @GetMapping("/payments/config")
+    public ApiResponse<Map<String, Boolean>> config() {
+        return ApiResponse.success("Cấu hình thanh toán",
+                Map.of("mock_enabled", paymentService.isMockPaymentEnabled()));
+    }
+
     @GetMapping("/payments/{paymentId}")
     @PreAuthorize("hasAnyAuthority('PAYMENT_READ_SELF', 'BOOKING_READ')")
     public ApiResponse<PaymentResponse> getSelf(@PathVariable Long paymentId) {
