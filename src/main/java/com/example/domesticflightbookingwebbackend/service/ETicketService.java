@@ -295,10 +295,10 @@ public class ETicketService {
             return "738";
         }
         return switch (airlineCode.toUpperCase()) {
-            case "VN" -> "738"; // Vietnam Airlines IATA prefix
+            case "VNA", "VN" -> "738"; // Vietnam Airlines IATA prefix
             case "VJ" -> "978"; // VietJet Air
             case "QH" -> "926"; // Bamboo Airways
-            case "BL" -> "550"; // Pacific Airlines
+            case "9G", "BL" -> "550"; // Sun PhuQuoc Airways (trước là Pacific Airlines)
             case "VU" -> "816"; // Vietravel Airlines
             default -> "738";
         };

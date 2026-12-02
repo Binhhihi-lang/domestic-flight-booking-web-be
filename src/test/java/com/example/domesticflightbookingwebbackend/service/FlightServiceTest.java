@@ -46,6 +46,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -63,6 +64,7 @@ class FlightServiceTest {
     private BookingSegmentRepository bookingSegmentRepository;
     private FlightFareService flightFareService;
     private SeatInventoryService seatInventoryService;
+    private NotificationService notificationService;
     private FlightService service;
 
     @BeforeEach
@@ -77,6 +79,7 @@ class FlightServiceTest {
         bookingSegmentRepository = mock(BookingSegmentRepository.class);
         flightFareService = mock(FlightFareService.class);
         seatInventoryService = mock(SeatInventoryService.class);
+        notificationService = mock(NotificationService.class);
 
         FlightMapper flightMapper = new FlightMapper(
                 new AirlineMapper(),
@@ -95,6 +98,7 @@ class FlightServiceTest {
                 flightFareService,
                 seatInventoryService,
                 flightMapper);
+        service.setNotificationService(notificationService);
     }
 
     @Test
@@ -121,7 +125,7 @@ class FlightServiceTest {
                 "vn165", 1L, 3L, 1L, 3L,
                 LocalDateTime.of(2026, 11, 25, 6, 0),
                 LocalDateTime.of(2026, 11, 25, 7, 25),
-                null, null, null));
+                null, null, null, null));
 
         assertThat(res.id()).isEqualTo(55L);
         assertThat(res.flightNumber()).isEqualTo("VN165");
@@ -131,12 +135,77 @@ class FlightServiceTest {
     }
 
     @Test
+    void create_boTrongSoHieu_tuSinhTheoQuyUocHangNam() {
+        Airline airline = airline(1L, "9G");
+        Aircraft aircraft = aircraft(3L, "9G-A320-01", 180);
+        Airport han = airport(1L, "HAN");
+        Airport dad = airport(3L, "DAD");
+
+        when(airlineRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(airline));
+        when(aircraftRepository.findById(3L)).thenReturn(Optional.of(aircraft));
+        when(aircraftSeatRepository.countByAircraftId(3L)).thenReturn(180L);
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(han));
+        when(airportRepository.findById(3L)).thenReturn(Optional.of(dad));
+        when(flightRepository.findFlightNumbersForSchedule(
+                any(), any(), any(), anyInt(), anyInt())).thenReturn(List.of());
+        when(flightRepository.findAllFlightNumbers(any())).thenReturn(List.of("9G400_20260601"));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalse(any(), any()))
+                .thenReturn(false);
+        when(flightRepository.save(any(Flight.class))).thenAnswer(inv -> {
+            Flight f = inv.getArgument(0);
+            f.setId(56L);
+            return f;
+        });
+
+        FlightResponse res = service.create(new FlightRequest(
+                null, 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 7, 1, 8, 0),
+                LocalDateTime.of(2026, 7, 1, 9, 25),
+                null, null, null, null));
+
+        assertThat(res.flightNumber()).isEqualTo("9G401_20260701");
+        verify(airlineRepository).findByIdForUpdate(1L);
+    }
+
+    @Test
+    void create_cungTuyenCungGio_taiDungDungSoHieu() {
+        Airline airline = airline(1L, "9G");
+        Aircraft aircraft = aircraft(3L, "9G-A320-01", 180);
+        Airport han = airport(1L, "HAN");
+        Airport dad = airport(3L, "DAD");
+
+        when(airlineRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(airline));
+        when(aircraftRepository.findById(3L)).thenReturn(Optional.of(aircraft));
+        when(aircraftSeatRepository.countByAircraftId(3L)).thenReturn(180L);
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(han));
+        when(airportRepository.findById(3L)).thenReturn(Optional.of(dad));
+        when(flightRepository.findFlightNumbersForSchedule(
+                any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(List.of("9G77_20260601"));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalse(any(), any()))
+                .thenReturn(false);
+        when(flightRepository.save(any(Flight.class))).thenAnswer(inv -> {
+            Flight f = inv.getArgument(0);
+            f.setId(57L);
+            return f;
+        });
+
+        FlightResponse res = service.create(new FlightRequest(
+                null, 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 7, 1, 8, 0),
+                LocalDateTime.of(2026, 7, 1, 9, 25),
+                null, null, null, null));
+
+        assertThat(res.flightNumber()).isEqualTo("9G77_20260701");
+    }
+
+    @Test
     void create_sanBayDiTrungSanBayDen_nem1006() {
         FlightRequest req = new FlightRequest(
                 "VN165", 1L, 3L, 1L, 1L,
                 LocalDateTime.of(2026, 11, 25, 6, 0),
                 LocalDateTime.of(2026, 11, 25, 7, 25),
-                null, null, null);
+                null, null, null, null);
 
         assertThatThrownBy(() -> service.create(req))
                 .isInstanceOf(BusinessException.class)
@@ -156,7 +225,7 @@ class FlightServiceTest {
                 "VN165", 1L, 3L, 1L, 3L,
                 LocalDateTime.of(2026, 11, 25, 6, 0),
                 LocalDateTime.of(2026, 11, 25, 7, 25),
-                null, null, null);
+                null, null, null, null);
 
         assertThatThrownBy(() -> service.create(req))
                 .isInstanceOf(BusinessException.class)
@@ -172,7 +241,7 @@ class FlightServiceTest {
                 "VN165", 1L, 3L, 1L, 3L,
                 LocalDateTime.of(2026, 11, 25, 6, 0),
                 LocalDateTime.of(2026, 11, 25, 7, 25),
-                null, null, null);
+                null, null, null, null);
 
         assertThatThrownBy(() -> service.create(req))
                 .isInstanceOf(DuplicateResourceException.class);
@@ -214,11 +283,225 @@ class FlightServiceTest {
                 "VN165", 1L, 99L, 1L, 3L,
                 LocalDateTime.of(2026, 11, 25, 6, 0),
                 LocalDateTime.of(2026, 11, 25, 7, 25),
-                "SCHEDULED", "OPEN", null);
+                "SCHEDULED", "OPEN", null, null);
 
         assertThatThrownBy(() -> service.update(55L, req))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("đổi máy bay");
+    }
+
+    @Test
+    void update_chamChuyenThieuLyDo_nemBusinessException() {
+        Flight flight = existingFlight(55L, "9G77_20261125");
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
+                .thenReturn(false);
+        when(airlineRepository.findById(1L)).thenReturn(Optional.of(flight.getAirline()));
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(flight.getDepartureAirport()));
+        when(airportRepository.findById(3L)).thenReturn(Optional.of(flight.getArrivalAirport()));
+
+        FlightRequest req = new FlightRequest(
+                "9G77_20261125", 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 11, 25, 6, 30),
+                LocalDateTime.of(2026, 11, 25, 7, 55),
+                "DELAYED", "OPEN", null, "   ");
+
+        assertThatThrownBy(() -> service.update(55L, req))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("lý do");
+    }
+
+    @Test
+    void update_chamChuyenCoLyDo_luuLyDoVaGuiThongBaoDungLinkVaLyDo() {
+        Flight flight = existingFlight(55L, "9G77_20261125");
+        flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
+                .thenReturn(false);
+        when(airlineRepository.findById(1L)).thenReturn(Optional.of(flight.getAirline()));
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(flight.getDepartureAirport()));
+        when(airportRepository.findById(3L)).thenReturn(Optional.of(flight.getArrivalAirport()));
+        when(flightRepository.save(any(Flight.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var customer = new com.example.domesticflightbookingwebbackend.entity.User();
+        customer.setId(88L);
+        var booking = new com.example.domesticflightbookingwebbackend.entity.Booking();
+        booking.setId(1049L);
+        booking.setUser(customer);
+        var seg = new com.example.domesticflightbookingwebbackend.entity.BookingSegment();
+        seg.setBooking(booking);
+        seg.setFlight(flight);
+        when(bookingSegmentRepository.findByFlightId(55L)).thenReturn(List.of(seg));
+
+        FlightResponse res = service.update(55L, new FlightRequest(
+                "9G77_20261125", 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 11, 25, 6, 45),
+                LocalDateTime.of(2026, 11, 25, 8, 10),
+                "DELAYED", "OPEN", null, "Thời tiết xấu tại sân bay Nội Bài"));
+
+        assertThat(res.operationStatus()).isEqualTo("DELAYED");
+        assertThat(res.statusReason()).isEqualTo("Thời tiết xấu tại sân bay Nội Bài");
+        verify(notificationService).notifyStaffAndAdmins(
+                org.mockito.ArgumentMatchers.eq(com.example.domesticflightbookingwebbackend.entity.NotificationType.FLIGHT_DELAYED),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.contains("Thời tiết xấu tại sân bay Nội Bài"),
+                org.mockito.ArgumentMatchers.eq("/admin/flights/55"),
+                org.mockito.ArgumentMatchers.anyString());
+        verify(notificationService).notify(
+                org.mockito.ArgumentMatchers.eq(88L),
+                org.mockito.ArgumentMatchers.eq(com.example.domesticflightbookingwebbackend.entity.NotificationType.FLIGHT_DELAYED),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.contains("Thời tiết xấu tại sân bay Nội Bài"),
+                org.mockito.ArgumentMatchers.eq("/account/bookings/1049"),
+                org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void update_huyChuyenCoLyDo_dongBanVaGuiThongBaoKemLyDo() {
+        Flight flight = existingFlight(55L, "9G77_20261125");
+        flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        flight.setSalesStatus(SalesStatus.OPEN);
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
+                .thenReturn(false);
+        when(airlineRepository.findById(1L)).thenReturn(Optional.of(flight.getAirline()));
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(flight.getDepartureAirport()));
+        when(airportRepository.findById(3L)).thenReturn(Optional.of(flight.getArrivalAirport()));
+        when(flightRepository.save(any(Flight.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingSegmentRepository.findByFlightId(55L)).thenReturn(List.of());
+
+        FlightResponse res = service.update(55L, new FlightRequest(
+                "9G77_20261125", 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 11, 25, 6, 0),
+                LocalDateTime.of(2026, 11, 25, 7, 25),
+                "CANCELLED", "OPEN", null, "Điều chỉnh lịch khai thác tàu bay"));
+
+        assertThat(res.operationStatus()).isEqualTo("CANCELLED");
+        assertThat(res.salesStatus()).isEqualTo("CLOSED");
+        assertThat(res.statusReason()).isEqualTo("Điều chỉnh lịch khai thác tàu bay");
+        verify(notificationService).notifyStaffAndAdmins(
+                org.mockito.ArgumentMatchers.eq(com.example.domesticflightbookingwebbackend.entity.NotificationType.FLIGHT_CANCELLED),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.contains("Điều chỉnh lịch khai thác tàu bay"),
+                org.mockito.ArgumentMatchers.eq("/admin/flights/55"),
+                org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void update_doiNgayKhoiHanh_tuCapNhatHauToNgaySoHieu() {
+        Flight flight = existingFlight(55L, "9G77_20260701");
+        flight.setScheduledDeparture(LocalDateTime.of(2026, 7, 1, 8, 0));
+        flight.setScheduledArrival(LocalDateTime.of(2026, 7, 1, 9, 25));
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
+                .thenReturn(false);
+        when(airlineRepository.findById(1L)).thenReturn(Optional.of(flight.getAirline()));
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(flight.getDepartureAirport()));
+        when(airportRepository.findById(3L)).thenReturn(Optional.of(flight.getArrivalAirport()));
+        when(flightRepository.save(any(Flight.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        FlightResponse res = service.update(55L, new FlightRequest(
+                "9G77_20260701", 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 8, 15, 8, 0),
+                LocalDateTime.of(2026, 8, 15, 9, 25),
+                "SCHEDULED", "OPEN", null, null));
+
+        assertThat(res.flightNumber()).isEqualTo("9G77_20260815");
+    }
+
+    @Test
+    void update_trangThaiVanHanhBoarding_guiThongBaoChoKhachVaAdminStaff() {
+        Flight flight = existingFlight(55L, "9G77_20261125");
+        flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        LocalDateTime nearDep = LocalDateTime.now().plusHours(1);
+        LocalDateTime nearArr = nearDep.plusMinutes(85);
+        flight.setScheduledDeparture(nearDep);
+        flight.setScheduledArrival(nearArr);
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
+                .thenReturn(false);
+        when(airlineRepository.findById(1L)).thenReturn(Optional.of(flight.getAirline()));
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(flight.getDepartureAirport()));
+        when(airportRepository.findById(3L)).thenReturn(Optional.of(flight.getArrivalAirport()));
+        when(flightRepository.save(any(Flight.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var customer = new com.example.domesticflightbookingwebbackend.entity.User();
+        customer.setId(88L);
+        var activeBooking = new com.example.domesticflightbookingwebbackend.entity.Booking();
+        activeBooking.setId(1049L);
+        activeBooking.setUser(customer);
+        activeBooking.setStatus(com.example.domesticflightbookingwebbackend.entity.BookingStatus.CONFIRMED);
+        var seg = new com.example.domesticflightbookingwebbackend.entity.BookingSegment();
+        seg.setBooking(activeBooking);
+        seg.setFlight(flight);
+
+        when(bookingSegmentRepository.findByFlightId(55L)).thenReturn(List.of(seg));
+
+        FlightResponse res = service.update(55L, new FlightRequest(
+                "9G77_20261125", 1L, 3L, 1L, 3L,
+                nearDep,
+                nearArr,
+                "BOARDING", "OPEN", null, null));
+
+        assertThat(res.operationStatus()).isEqualTo("BOARDING");
+        verify(notificationService).notifyStaffAndAdmins(
+                org.mockito.ArgumentMatchers.eq(com.example.domesticflightbookingwebbackend.entity.NotificationType.FLIGHT_SCHEDULE_CHANGED),
+                org.mockito.ArgumentMatchers.contains("Đang lên tàu"),
+                org.mockito.ArgumentMatchers.contains("Đang lên tàu"),
+                org.mockito.ArgumentMatchers.eq("/admin/flights/55"),
+                org.mockito.ArgumentMatchers.anyString());
+        verify(notificationService).notify(
+                org.mockito.ArgumentMatchers.eq(88L),
+                org.mockito.ArgumentMatchers.eq(com.example.domesticflightbookingwebbackend.entity.NotificationType.FLIGHT_SCHEDULE_CHANGED),
+                org.mockito.ArgumentMatchers.contains("Đang lên tàu"),
+                org.mockito.ArgumentMatchers.contains("Đang lên tàu"),
+                org.mockito.ArgumentMatchers.eq("/account/bookings/1049"),
+                org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void update_chuyenTrangThaiSaiVongDoiHoacChuaDenGio_nemBusinessException() {
+        Flight scheduledFuture = existingFlight(55L, "9G77_20261225");
+        scheduledFuture.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        LocalDateTime futureDep = LocalDateTime.now().plusDays(5);
+        LocalDateTime futureArr = futureDep.plusMinutes(90);
+
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(scheduledFuture));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
+                .thenReturn(false);
+        when(airlineRepository.findById(1L)).thenReturn(Optional.of(scheduledFuture.getAirline()));
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(scheduledFuture.getDepartureAirport()));
+        when(airportRepository.findById(3L)).thenReturn(Optional.of(scheduledFuture.getArrivalAirport()));
+
+        // Nhảy cóc SCHEDULED -> ARRIVED bị chặn
+        assertThatThrownBy(() -> service.update(55L, new FlightRequest(
+                "9G77_20261225", 1L, 3L, 1L, 3L, futureDep, futureArr,
+                "ARRIVED", "OPEN", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Không thể chuyển trạng thái");
+
+        // BOARDING quá sớm (> 3h trước giờ bay) bị chặn
+        assertThatThrownBy(() -> service.update(55L, new FlightRequest(
+                "9G77_20261225", 1L, 3L, 1L, 3L, futureDep, futureArr,
+                "BOARDING", "OPEN", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("3 giờ");
+
+        // DEPARTED quá sớm khi đang BOARDING bị chặn
+        scheduledFuture.setOperationStatus(FlightOperationStatus.BOARDING);
+        assertThatThrownBy(() -> service.update(55L, new FlightRequest(
+                "9G77_20261225", 1L, 3L, 1L, 3L, futureDep, futureArr,
+                "DEPARTED", "OPEN", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("30 phút");
+
+        // ARRIVED trước giờ khởi hành khi đang DEPARTED bị chặn
+        scheduledFuture.setOperationStatus(FlightOperationStatus.DEPARTED);
+        assertThatThrownBy(() -> service.update(55L, new FlightRequest(
+                "9G77_20261225", 1L, 3L, 1L, 3L, futureDep, futureArr,
+                "ARRIVED", "OPEN", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chưa đến giờ khởi hành");
     }
 
     @Test

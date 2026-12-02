@@ -48,6 +48,10 @@ public class Flight {
     @Column(name = "sales_status", nullable = false, length = 10)
     private SalesStatus salesStatus = SalesStatus.CLOSED;
 
+    /** Lý do thay đổi trạng thái vận hành (bắt buộc khi DELAYED hoặc CANCELLED). */
+    @Column(name = "status_reason", length = 500)
+    private String statusReason;
+
     /** Chuyến bổ sung trỏ về chuyến gốc cùng tuyến/giờ (NULL = chuyến thường). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_flight_id")

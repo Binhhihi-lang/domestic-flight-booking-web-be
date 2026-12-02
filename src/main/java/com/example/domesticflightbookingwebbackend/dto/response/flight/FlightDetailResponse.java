@@ -23,6 +23,7 @@ public record FlightDetailResponse(
         long durationMinutes,
         String operationStatus,
         String salesStatus,
+        String statusReason,
         Long parentFlightId,
         String parentFlightNumber,
         long totalSeats,

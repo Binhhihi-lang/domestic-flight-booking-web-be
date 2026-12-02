@@ -23,6 +23,32 @@ public interface FlightRepository extends JpaRepository<Flight, Long>, JpaSpecif
     boolean existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(
             String flightNumber, LocalDateTime scheduledDeparture, Long id);
 
+    /** Số hiệu của các chuyến cùng hãng, cùng tuyến và cùng giờ cất cánh (để tái dùng định danh). */
+    @Query("""
+            SELECT f.flightNumber FROM Flight f
+            WHERE f.isDeleted = false
+              AND f.airline.id = :airlineId
+              AND f.departureAirport.id = :departureAirportId
+              AND f.arrivalAirport.id = :arrivalAirportId
+              AND EXTRACT(HOUR FROM f.scheduledDeparture) = :hour
+              AND EXTRACT(MINUTE FROM f.scheduledDeparture) = :minute
+            ORDER BY f.scheduledDeparture ASC
+            """)
+    List<String> findFlightNumbersForSchedule(
+            @Param("airlineId") Long airlineId,
+            @Param("departureAirportId") Long departureAirportId,
+            @Param("arrivalAirportId") Long arrivalAirportId,
+            @Param("hour") int hour,
+            @Param("minute") int minute);
+
+    /** Toàn bộ số hiệu hiện có của một hãng — dùng cấp số thứ tự mới. */
+    @Query("""
+            SELECT f.flightNumber FROM Flight f
+            WHERE f.isDeleted = false
+              AND f.airline.id = :airlineId
+            """)
+    List<String> findAllFlightNumbers(@Param("airlineId") Long airlineId);
+
     /** Nạp kèm hãng, máy bay, sân bay đi/đến và thành phố trong 1 câu SQL chống N+1. */
     @Override
     @EntityGraph(attributePaths = {

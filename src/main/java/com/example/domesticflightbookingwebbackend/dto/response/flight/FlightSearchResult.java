@@ -21,6 +21,7 @@ public record FlightSearchResult(
         long durationMinutes,
         String operationStatus,
         String salesStatus,
+        String statusReason,
         BigDecimal lowestAdultPrice,
         String lowestFareClassCode,
         String lowestFareClassName,

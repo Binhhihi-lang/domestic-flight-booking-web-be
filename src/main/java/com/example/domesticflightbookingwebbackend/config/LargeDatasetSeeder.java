@@ -76,10 +76,10 @@ public class LargeDatasetSeeder {
     private void seedAirlinesLogosAndCitiesImages() {
         jdbcTemplate.execute("""
                 UPDATE airlines SET logo_url = CASE airline_code
-                    WHEN 'VN' THEN 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 40%27%3E%3Crect width=%2764%27 height=%2740%27 rx=%278%27 fill=%27%2300588A%27/%3E%3Ctext x=%2732%27 y=%2726%27 fill=%27%23F6B900%27 font-family=%27Arial%27 font-size=%2718%27 font-weight=%27bold%27 text-anchor=%27middle%27%3EVN%3C/text%3E%3C/svg%3E'
+                    WHEN 'VNA' THEN 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 40%27%3E%3Crect width=%2764%27 height=%2740%27 rx=%278%27 fill=%27%2300588A%27/%3E%3Ctext x=%2732%27 y=%2726%27 fill=%27%23F6B900%27 font-family=%27Arial%27 font-size=%2718%27 font-weight=%27bold%27 text-anchor=%27middle%27%3EVNA%3C/text%3E%3C/svg%3E'
                     WHEN 'VJ' THEN 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 40%27%3E%3Crect width=%2764%27 height=%2740%27 rx=%278%27 fill=%27%23E1251B%27/%3E%3Ctext x=%2732%27 y=%2726%27 fill=%27%23FFD600%27 font-family=%27Arial%27 font-size=%2718%27 font-weight=%27bold%27 text-anchor=%27middle%27%3EVJ%3C/text%3E%3C/svg%3E'
                     WHEN 'QH' THEN 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 40%27%3E%3Crect width=%2764%27 height=%2740%27 rx=%278%27 fill=%27%23003B73%27/%3E%3Ctext x=%2732%27 y=%2726%27 fill=%27%235BC0BE%27 font-family=%27Arial%27 font-size=%2718%27 font-weight=%27bold%27 text-anchor=%27middle%27%3EQH%3C/text%3E%3C/svg%3E'
-                    WHEN 'BL' THEN 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 40%27%3E%3Crect width=%2764%27 height=%2740%27 rx=%278%27 fill=%27%23004E92%27/%3E%3Ctext x=%2732%27 y=%2726%27 fill=%27%23FFFFFF%27 font-family=%27Arial%27 font-size=%2718%27 font-weight=%27bold%27 text-anchor=%27middle%27%3EBL%3C/text%3E%3C/svg%3E'
+                    WHEN '9G' THEN 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 40%27%3E%3Crect width=%2764%27 height=%2740%27 rx=%278%27 fill=%27%23004E92%27/%3E%3Ctext x=%2732%27 y=%2726%27 fill=%27%23FFFFFF%27 font-family=%27Arial%27 font-size=%2718%27 font-weight=%27bold%27 text-anchor=%27middle%27%3E9G%3C/text%3E%3C/svg%3E'
                     WHEN 'VU' THEN 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 40%27%3E%3Crect width=%2764%27 height=%2740%27 rx=%278%27 fill=%27%230B1D51%27/%3E%3Ctext x=%2732%27 y=%2726%27 fill=%27%23F59E0B%27 font-family=%27Arial%27 font-size=%2718%27 font-weight=%27bold%27 text-anchor=%27middle%27%3EVU%3C/text%3E%3C/svg%3E'
                     ELSE logo_url
                 END
@@ -108,14 +108,14 @@ public class LargeDatasetSeeder {
                 SELECT v.code, v.model, v.maker, v.capacity, 'C', true, false
                 FROM (VALUES
                     -- Vietnam Airlines (VN): 8 tàu bay (A321, A321neo, B787-9, A350-900)
-                    ('VN-A321-01', 'Airbus A321-200',   'Airbus', 180),
-                    ('VN-A321-02', 'Airbus A321-200',   'Airbus', 180),
-                    ('VN-A321-03', 'Airbus A321neo',    'Airbus', 198),
-                    ('VN-A321-04', 'Airbus A321neo',    'Airbus', 198),
-                    ('VN-A321-05', 'Airbus A321neo',    'Airbus', 198),
-                    ('VN-B787-01', 'Boeing 787-9',      'Boeing', 240),
-                    ('VN-B787-02', 'Boeing 787-9',      'Boeing', 240),
-                    ('VN-A350-01', 'Airbus A350-900',   'Airbus', 240),
+                    ('VNA-A321-01', 'Airbus A321-200',   'Airbus', 180),
+                    ('VNA-A321-02', 'Airbus A321-200',   'Airbus', 180),
+                    ('VNA-A321-03', 'Airbus A321neo',    'Airbus', 198),
+                    ('VNA-A321-04', 'Airbus A321neo',    'Airbus', 198),
+                    ('VNA-A321-05', 'Airbus A321neo',    'Airbus', 198),
+                    ('VNA-B787-01', 'Boeing 787-9',      'Boeing', 240),
+                    ('VNA-B787-02', 'Boeing 787-9',      'Boeing', 240),
+                    ('VNA-A350-01', 'Airbus A350-900',   'Airbus', 240),
                     -- VietJet Air (VJ): 8 tàu bay (A320, A321, A321neo)
                     ('VJ-A320-01', 'Airbus A320-200',   'Airbus', 180),
                     ('VJ-A320-02', 'Airbus A320-200',   'Airbus', 180),
@@ -133,10 +133,10 @@ public class LargeDatasetSeeder {
                     ('QH-A321-03', 'Airbus A321-200',   'Airbus', 192),
                     ('QH-B787-01', 'Boeing 787-9',      'Boeing', 240),
                     -- Pacific Airlines (BL): 4 tàu bay (A320-200)
-                    ('BL-A320-01', 'Airbus A320-200',   'Airbus', 180),
-                    ('BL-A320-02', 'Airbus A320-200',   'Airbus', 180),
-                    ('BL-A320-03', 'Airbus A320-200',   'Airbus', 180),
-                    ('BL-A320-04', 'Airbus A320-200',   'Airbus', 180),
+                    ('9G-A320-01', 'Airbus A320-200',   'Airbus', 180),
+                    ('9G-A320-02', 'Airbus A320-200',   'Airbus', 180),
+                    ('9G-A320-03', 'Airbus A320-200',   'Airbus', 180),
+                    ('9G-A320-04', 'Airbus A320-200',   'Airbus', 180),
                     -- Vietravel Airlines (VU): 4 tàu bay (A321-200)
                     ('VU-A321-01', 'Airbus A321-200',   'Airbus', 210),
                     ('VU-A321-02', 'Airbus A321-200',   'Airbus', 210),
@@ -316,7 +316,7 @@ public class LargeDatasetSeeder {
                         ARRAY_AGG(ac.id ORDER BY ac.id) AS aircraft_ids,
                         COUNT(ac.id) AS fleet_size
                     FROM airlines al
-                    JOIN aircrafts ac ON left(ac.aircraft_code, 2) = al.airline_code AND ac.is_deleted = false
+                    JOIN aircrafts ac ON split_part(ac.aircraft_code, '-', 1) = al.airline_code AND ac.is_deleted = false
                     WHERE al.is_deleted = false
                     GROUP BY al.id, al.airline_code
                 ),
@@ -326,10 +326,10 @@ public class LargeDatasetSeeder {
                         -- Phân bổ thị phần 5 hãng sát thực tế:
                         -- VN (35%): 0..34, VJ (33%): 35..67, QH (14%): 68..81, BL (10%): 82..91, VU (8%): 92..99
                         CASE
-                            WHEN (g % 100) < 35 THEN 'VN'
+                            WHEN (g % 100) < 35 THEN 'VNA'
                             WHEN (g % 100) < 68 THEN 'VJ'
                             WHEN (g % 100) < 82 THEN 'QH'
-                            WHEN (g % 100) < 92 THEN 'BL'
+                            WHEN (g % 100) < 92 THEN '9G'
                             ELSE 'VU'
                         END AS airline_code,
                         (g % 42) AS route_idx,
@@ -346,7 +346,10 @@ public class LargeDatasetSeeder {
                     is_deleted, created_at, updated_at
                 )
                 SELECT
-                    gs.airline_code || (100 + gs.route_idx * 20 + (gs.slot_in_day % 20))::text AS flight_number,
+                    -- Số hiệu theo quy ước <mã hãng><STT><_yyyyMMdd>, duy nhất trong từng ngày
+                    gs.airline_code || (100 + gs.route_idx * 250 + gs.slot_in_day)::text
+                        || '_' || to_char(CURRENT_DATE + (gs.day_offset || ' days')::interval, 'YYYYMMDD')
+                        AS flight_number,
                     af.airline_id,
                     af.aircraft_ids[1 + (gs.seq % af.fleet_size)] AS aircraft_id,
                     rc.dep_id,
@@ -391,10 +394,10 @@ public class LargeDatasetSeeder {
                     ROUND((
                         (550000 + EXTRACT(EPOCH FROM (f.scheduled_arrival - f.scheduled_departure)) / 60 * 5500)
                         * CASE a.airline_code
-                            WHEN 'VN' THEN 1.22
+                            WHEN 'VNA' THEN 1.22
                             WHEN 'QH' THEN 1.12
                             WHEN 'VU' THEN 1.00
-                            WHEN 'BL' THEN 0.94
+                            WHEN '9G' THEN 0.94
                             ELSE 0.90 -- VJ
                           END
                         * CASE
@@ -502,9 +505,13 @@ public class LargeDatasetSeeder {
         jdbcTemplate.execute("""
                 UPDATE seat_types
                 SET color_hex = CASE seat_type_code
-                    WHEN 'ECO' THEN '#3B82F6'
-                    WHEN 'PREM_ECO' THEN '#0284C7'
-                    WHEN 'BUS' THEN '#F59E0B'
+                    WHEN 'ECO' THEN '#20C4B4'
+                    WHEN 'ECO_WIN' THEN '#2D9CDB'
+                    WHEN 'ECO_AIS' THEN '#F5B700'
+                    WHEN 'ECO_FRONT' THEN '#FF6B35'
+                    WHEN 'ECO_EXIT' THEN '#E63946'
+                    WHEN 'PREM_ECO' THEN '#F04E8A'
+                    WHEN 'BUS' THEN '#1E40AF'
                     ELSE color_hex
                 END
                 WHERE color_hex IS NULL OR TRIM(color_hex) = '';
@@ -592,7 +599,7 @@ public class LargeDatasetSeeder {
                     INSERT INTO promotion_scopes (promotion_id, target_type, airline_id)
                     SELECT p.id, 'AIRLINE', a.id
                     FROM promotions p
-                    JOIN airlines a ON a.airline_code IN ('VN', 'VJ', 'QH')
+                    JOIN airlines a ON a.airline_code IN ('VNA', 'VJ', 'QH')
                     WHERE p.promotion_code = 'VINAFLY_TET2027' AND p.is_deleted = false AND a.is_deleted = false;
 
                     INSERT INTO promotion_scopes (promotion_id, target_type, fare_class_id)

@@ -208,6 +208,60 @@ class FlightFareServiceTest {
         assertThat(item.refundPercent()).isEqualByComparingTo("90");
     }
 
+    @Test
+    void update_thayDoiGiaVe_capNhatGiaBaDoiTuongVaLamTronHalfUp() {
+        Flight flight = flight(55L, "VN165", 1L, "VN");
+        FareClass fc = fareClass(2L, "VN_ECON_FLEX", SeatClass.ECONOMY, 1L, "VN");
+        FlightFare existing = new FlightFare();
+        existing.setId(100L);
+        existing.setFlight(flight);
+        existing.setFareClass(fc);
+        existing.setBaseFare(new BigDecimal("1000000"));
+        existing.setTaxFee(new BigDecimal("200000"));
+        existing.setEffectiveFrom(LocalDateTime.of(2026, 11, 1, 0, 0));
+
+        when(flightFareRepository.findById(100L)).thenReturn(Optional.of(existing));
+        when(flightFareRepository.existsOverlappingFare(any(), any(), any(), any(), any())).thenReturn(false);
+        when(flightFareRepository.save(any(FlightFare.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        FlightFareResponse updated = service.update(100L, new FlightFareRequest(
+                55L, 2L,
+                new BigDecimal("1500000"),
+                new BigDecimal("250005"),
+                "VND",
+                LocalDateTime.of(2026, 11, 1, 0, 0),
+                LocalDateTime.of(2026, 12, 31, 23, 59)));
+
+        // Adult = 1.750.005; Child = 75% = 1.312.503.75 -> 1.312.504; Infant = 10% = 175.000.5 -> 175.001
+        assertThat(updated.adultPrice()).isEqualByComparingTo("1750005.00");
+        assertThat(updated.childPrice()).isEqualByComparingTo("1312504.00");
+        assertThat(updated.infantPrice()).isEqualByComparingTo("175001.00");
+    }
+
+    @Test
+    void update_chongKhoangHieuLuc_nem1006() {
+        Flight flight = flight(55L, "VN165", 1L, "VN");
+        FareClass fc = fareClass(2L, "VN_ECON_FLEX", SeatClass.ECONOMY, 1L, "VN");
+        FlightFare existing = new FlightFare();
+        existing.setId(100L);
+        existing.setFlight(flight);
+        existing.setFareClass(fc);
+        existing.setEffectiveFrom(LocalDateTime.of(2026, 11, 1, 0, 0));
+
+        when(flightFareRepository.findById(100L)).thenReturn(Optional.of(existing));
+        when(flightFareRepository.existsOverlappingFare(any(), any(), any(), any(), any())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.update(100L, new FlightFareRequest(
+                55L, 2L,
+                new BigDecimal("1200000"),
+                new BigDecimal("200000"),
+                "VND",
+                LocalDateTime.of(2026, 11, 15, 0, 0),
+                LocalDateTime.of(2026, 12, 15, 0, 0))))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chồng lấn");
+    }
+
     private Flight flight(Long id, String number, Long airlineId, String airlineCode) {
         Airline airline = new Airline();
         airline.setId(airlineId);

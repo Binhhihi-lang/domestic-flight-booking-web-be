@@ -1,6 +1,5 @@
 package com.example.domesticflightbookingwebbackend.dto.request.flight;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -12,9 +11,14 @@ import java.time.LocalDateTime;
  */
 public record FlightRequest(
 
-        @NotBlank(message = "Số hiệu chuyến bay không được để trống")
+        /**
+         * Số hiệu chuyến bay. Bỏ trống khi TẠO MỚI để hệ thống tự sinh theo quy ước
+         * {@code <mã hãng><số thứ tự trong năm>_<yyyyMMdd>} (ví dụ {@code 9G401_20260701});
+         * khi CẬP NHẬT mà bỏ trống thì giữ nguyên số hiệu hiện tại.
+         */
         @Size(max = 20, message = "Số hiệu chuyến bay tối đa 20 ký tự")
-        @Pattern(regexp = "^[A-Za-z0-9-]+$", message = "Số hiệu chuyến bay chỉ gồm chữ, số và dấu gạch ngang")
+        @Pattern(regexp = "^$|^[A-Za-z0-9_-]+$",
+                message = "Số hiệu chuyến bay chỉ gồm chữ, số, dấu gạch ngang và gạch dưới")
         String flightNumber,
 
         @NotNull(message = "Hãng hàng không không được để trống")
@@ -46,6 +50,10 @@ public record FlightRequest(
         String salesStatus,
 
         /** Chuyến bay gốc nếu đây là chuyến bay bổ sung khi cầu cao (null = chuyến thường). */
-        Long parentFlightId
+        Long parentFlightId,
+
+        /** Lý do thay đổi trạng thái vận hành (bắt buộc khi DELAYED hoặc CANCELLED). */
+        @Size(max = 500, message = "Lý do thay đổi trạng thái tối đa 500 ký tự")
+        String statusReason
 ) {
 }

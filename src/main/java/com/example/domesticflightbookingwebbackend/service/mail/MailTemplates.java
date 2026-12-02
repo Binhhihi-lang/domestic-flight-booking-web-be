@@ -27,7 +27,7 @@ final class MailTemplates {
 
     private static final Pattern TICKET_CODE = Pattern.compile("Vé\\s+([A-Za-z0-9]+-\\d+)");
     private static final Pattern FLIGHT_ROUTE =
-            Pattern.compile("Chặng\\s+([A-Za-z0-9]+)\\s*\\(([A-Za-z]{3})\\s*(?:->|→)\\s*([A-Za-z]{3})\\)");
+            Pattern.compile("Chặng\\s+([A-Za-z0-9_-]+)\\s*\\(([A-Za-z]{3})\\s*(?:->|→)\\s*([A-Za-z]{3})\\)");
     private static final Pattern PASSENGER =
             Pattern.compile("Hành khách:\\s*([^|(]+?)\\s*\\(([A-Za-z_]+)\\)");
 
