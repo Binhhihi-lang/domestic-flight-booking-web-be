@@ -149,6 +149,8 @@ public class DashboardService {
                 BookingStatus.CONFIRMED, startOfToday, endOfToday);
 
         long passengersToday = passengerRepository.count();
+        List<OperationalDashboardResponse.FlightOperationItem> highDemandFlights =
+                loadHighDemandFlights(null, null, 8);
 
         return new OperationalDashboardResponse(
                 today,
@@ -162,7 +164,8 @@ public class DashboardService {
                 confirmedToday,
                 passengersToday,
                 scheduleItems,
-                pendingActions
+                pendingActions,
+                highDemandFlights
         );
     }
 
@@ -382,6 +385,8 @@ public class DashboardService {
                         .mapToLong(b -> paxByBooking.getOrDefault(b.getId(), 0L))
                         .sum()
                 : passengerRepository.count();
+        List<OperationalDashboardResponse.FlightOperationItem> highDemandFlights =
+                loadHighDemandFlights(airlineId, routeFilter, 8);
 
         return new OverviewDashboardResponse(
                 revenueToday.setScale(2, RoundingMode.HALF_UP),
@@ -400,7 +405,8 @@ public class DashboardService {
                 topRoutes,
                 recentBookings,
                 revenueByAirline,
-                bookingsByStatus
+                bookingsByStatus,
+                highDemandFlights
         );
     }
 
@@ -726,6 +732,67 @@ public class DashboardService {
             }
         }
         return true;
+    }
+
+    private List<OperationalDashboardResponse.FlightOperationItem> loadHighDemandFlights(
+            Long airlineId,
+            String[] routeFilter,
+            int limit) {
+        int fetchLimit = (airlineId != null || routeFilter != null) ? 30 : limit;
+        List<FlightSeatRepository.HighDemandFlightSeatRow> topRows = flightSeatRepository.findTopHighDemandFlights(
+                LocalDateTime.now(),
+                org.springframework.data.domain.PageRequest.of(0, fetchLimit));
+        if (topRows == null || topRows.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = topRows.stream()
+                .map(FlightSeatRepository.HighDemandFlightSeatRow::getFlightId)
+                .toList();
+        Map<Long, Flight> flightMap = new HashMap<>();
+        List<Flight> loaded = flightRepository.findWithDetailsByIdIn(ids);
+        if (loaded != null) {
+            for (Flight f : loaded) {
+                flightMap.put(f.getId(), f);
+            }
+        }
+        List<OperationalDashboardResponse.FlightOperationItem> items = new ArrayList<>();
+        for (FlightSeatRepository.HighDemandFlightSeatRow row : topRows) {
+            Flight f = flightMap.get(row.getFlightId());
+            if (f == null || !matchesFlight(f, airlineId, routeFilter)) {
+                continue;
+            }
+            int capacity = row.getTotalSeats() != null && row.getTotalSeats() > 0
+                    ? row.getTotalSeats().intValue()
+                    : (f.getAircraft() != null && f.getAircraft().getSeatCapacity() != null
+                    ? f.getAircraft().getSeatCapacity() : 180);
+            long booked = row.getBookedSeats() == null ? 0L : row.getBookedSeats();
+            long held = row.getHeldSeats() == null ? 0L : row.getHeldSeats();
+            long available = row.getAvailableSeats() == null
+                    ? Math.max(0L, capacity - booked - held)
+                    : row.getAvailableSeats();
+            String routeStr = f.getDepartureAirport().getAirportCode()
+                    + " → " + f.getArrivalAirport().getAirportCode();
+            items.add(new OperationalDashboardResponse.FlightOperationItem(
+                    f.getId(),
+                    f.getFlightNumber(),
+                    f.getAirline().getAirlineCode(),
+                    f.getAirline().getAirlineName(),
+                    f.getAircraft().getAircraftCode(),
+                    routeStr,
+                    f.getScheduledDeparture(),
+                    f.getScheduledArrival(),
+                    f.getOperationStatus().name(),
+                    f.getSalesStatus().name(),
+                    capacity,
+                    booked,
+                    held,
+                    available
+            ));
+            if (items.size() >= limit) {
+                break;
+            }
+        }
+        return items;
     }
 
     private String[] parseRoute(String route) {

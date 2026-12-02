@@ -199,12 +199,91 @@ public class FlightService {
             LocalDate departureDate,
             String operationStatus,
             String salesStatus) {
-        Pageable pageable = PageMapper.toPageable(query, "scheduledDeparture", SORT_WHITELIST);
-        Specification<Flight> spec = buildSpec(
-                query, airlineId, departureAirportId, arrivalAirportId, departureDate,
-                operationStatus, salesStatus, false);
-        Page<Flight> page = flightRepository.findAll(spec, pageable);
-        return toPageDataWithSeatSummary(page);
+        return list(query, airlineId, departureAirportId, arrivalAirportId,
+                departureDate, operationStatus, salesStatus, null);
+    }
+
+    /** Danh sách chuyến bay cho màn quản trị (ADMIN/STAFF), hỗ trợ lọc & xếp hạng ghế trống. */
+    @Transactional(readOnly = true)
+    public PageData<FlightResponse> list(
+            ListQuery query,
+            Long airlineId,
+            Long departureAirportId,
+            Long arrivalAirportId,
+            LocalDate departureDate,
+            String operationStatus,
+            String salesStatus,
+            String seatFilter) {
+        String normSeatFilter = normalizeSeatFilter(seatFilter);
+        String sortMode = resolveSeatSortMode(query.getSort());
+        boolean useSeatMetricsQuery = !normSeatFilter.isEmpty() || sortMode != null;
+
+        if (!useSeatMetricsQuery) {
+            Pageable pageable = PageMapper.toPageable(query, "scheduledDeparture", SORT_WHITELIST);
+            Specification<Flight> spec = buildSpec(
+                    query, airlineId, departureAirportId, arrivalAirportId, departureDate,
+                    operationStatus, salesStatus, false);
+            Page<Flight> page = flightRepository.findAll(spec, pageable);
+            return toPageDataWithSeatSummary(page);
+        }
+
+        String effectiveSortMode = sortMode != null ? sortMode : "DEP_ASC";
+        boolean upcomingOnly = departureDate == null && (
+                "LOW_SEATS".equals(normSeatFilter)
+                        || "SOLD_OUT".equals(normSeatFilter)
+                        || "AVAIL_ASC".equals(effectiveSortMode)
+                        || "OCCUPANCY_DESC".equals(effectiveSortMode));
+
+        LocalDateTime nowTs = LocalDateTime.now();
+        LocalDateTime depStart = departureDate != null
+                ? departureDate.atStartOfDay()
+                : LocalDateTime.of(2000, 1, 1, 0, 0);
+        LocalDateTime depEnd = departureDate != null
+                ? departureDate.plusDays(1).atStartOfDay()
+                : LocalDateTime.of(2000, 1, 2, 0, 0);
+        String op = operationStatus == null ? "" : operationStatus.trim().toUpperCase();
+        String sales = salesStatus == null ? "" : salesStatus.trim().toUpperCase();
+        String kw = query.getKeywordOrNull();
+        String keyword = kw == null ? "" : kw.toLowerCase();
+        String keywordLike = "%" + keyword + "%";
+
+        org.springframework.data.domain.PageRequest pageReq = org.springframework.data.domain.PageRequest.of(
+                query.getPageOrDefault() - 1, query.getSizeOrDefault());
+        Page<Long> idPage = flightRepository.findFlightIdsWithSeatMetrics(
+                airlineId == null ? -1L : airlineId,
+                departureAirportId == null ? -1L : departureAirportId,
+                arrivalAirportId == null ? -1L : arrivalAirportId,
+                departureDate != null,
+                depStart,
+                depEnd,
+                op,
+                sales,
+                upcomingOnly,
+                nowTs,
+                keyword,
+                keywordLike,
+                normSeatFilter,
+                effectiveSortMode,
+                pageReq);
+
+        List<Long> orderedIds = idPage.getContent();
+        if (orderedIds.isEmpty()) {
+            return new PageData<>(List.of(), new PageData.Pagination(
+                    idPage.getNumber() + 1, idPage.getSize(), idPage.getTotalElements(), idPage.getTotalPages()));
+        }
+
+        Map<Long, Flight> byId = new java.util.HashMap<>();
+        for (Flight f : flightRepository.findWithDetailsByIdIn(orderedIds)) {
+            byId.put(f.getId(), f);
+        }
+        List<Flight> orderedFlights = orderedIds.stream()
+                .map(byId::get)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+
+        List<FlightResponse> items = mapFlightsWithSeatSummary(orderedFlights);
+        return new PageData<>(items, new PageData.Pagination(
+                idPage.getNumber() + 1, idPage.getSize(), idPage.getTotalElements(), idPage.getTotalPages()));
     }
 
     /**
@@ -216,7 +295,22 @@ public class FlightService {
         if (content.isEmpty()) {
             return PageMapper.toPageData(page, flightMapper::toResponse);
         }
-        List<Long> flightIds = content.stream().map(Flight::getId).toList();
+        Map<Long, FlightSeatRepository.FlightSeatSummary> summaryByFlightId = loadSeatSummaryMap(content);
+        return PageMapper.toPageData(page, flight -> toResponseWithSummary(flight, summaryByFlightId));
+    }
+
+    private List<FlightResponse> mapFlightsWithSeatSummary(List<Flight> flights) {
+        if (flights.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, FlightSeatRepository.FlightSeatSummary> summaryByFlightId = loadSeatSummaryMap(flights);
+        return flights.stream()
+                .map(f -> toResponseWithSummary(f, summaryByFlightId))
+                .toList();
+    }
+
+    private Map<Long, FlightSeatRepository.FlightSeatSummary> loadSeatSummaryMap(List<Flight> flights) {
+        List<Long> flightIds = flights.stream().map(Flight::getId).toList();
         Map<Long, FlightSeatRepository.FlightSeatSummary> summaryByFlightId = new java.util.HashMap<>();
         List<FlightSeatRepository.FlightSeatSummary> rows = flightSeatRepository.summarizeSeatsByFlightIds(flightIds);
         if (rows != null) {
@@ -224,16 +318,20 @@ public class FlightService {
                 summaryByFlightId.put(row.getFlightId(), row);
             }
         }
-        return PageMapper.toPageData(page, flight -> {
-            FlightSeatRepository.FlightSeatSummary summary = summaryByFlightId.get(flight.getId());
-            Integer fallbackCap = flight.getAircraft() != null ? flight.getAircraft().getSeatCapacity() : 0;
-            if (summary != null && summary.getTotalSeats() != null && summary.getTotalSeats() > 0) {
-                int cap = summary.getTotalSeats().intValue();
-                int avail = summary.getAvailableSeats() == null ? 0 : summary.getAvailableSeats().intValue();
-                return flightMapper.toResponse(flight, cap, avail);
-            }
-            return flightMapper.toResponse(flight, fallbackCap, fallbackCap);
-        });
+        return summaryByFlightId;
+    }
+
+    private FlightResponse toResponseWithSummary(
+            Flight flight,
+            Map<Long, FlightSeatRepository.FlightSeatSummary> summaryByFlightId) {
+        FlightSeatRepository.FlightSeatSummary summary = summaryByFlightId.get(flight.getId());
+        Integer fallbackCap = flight.getAircraft() != null ? flight.getAircraft().getSeatCapacity() : 0;
+        if (summary != null && summary.getTotalSeats() != null && summary.getTotalSeats() > 0) {
+            int cap = summary.getTotalSeats().intValue();
+            int avail = summary.getAvailableSeats() == null ? 0 : summary.getAvailableSeats().intValue();
+            return flightMapper.toResponse(flight, cap, avail);
+        }
+        return flightMapper.toResponse(flight, fallbackCap, fallbackCap);
     }
 
     /** Chi tiết chuyến bay cho màn quản trị (ADMIN/STAFF — kèm danh sách hành khách). */
@@ -247,14 +345,31 @@ public class FlightService {
     @Transactional
     public FlightResponse create(FlightRequest request) {
         validateRouteAndSchedule(request);
+        if (request.operationStatus() != null && !request.operationStatus().isBlank()
+                && !"DRAFT".equalsIgnoreCase(request.operationStatus().trim())) {
+            throw new BusinessException("Chuyến bay mới khởi tạo bắt buộc ở trạng thái Nháp (DRAFT)");
+        }
+        Flight parentFlight = resolveParentFlight(
+                request.parentFlightId(),
+                null,
+                request.airlineId(),
+                request.departureAirportId(),
+                request.arrivalAirportId(),
+                request.scheduledDeparture());
+
         // Nhập tay thì kiểm tra trùng trước; bỏ trống mới cần hãng để sinh số hiệu tự động.
         Airline airline = null;
         String flightNumber;
         if (request.flightNumber() != null && !request.flightNumber().isBlank()) {
             flightNumber = request.flightNumber().trim().toUpperCase();
+            if (parentFlight != null
+                    && baseDesignator(flightNumber).equalsIgnoreCase(baseDesignator(parentFlight.getFlightNumber()))) {
+                throw new BusinessException("Chuyến bay bổ sung phải có số hiệu khác với chuyến bay gốc ("
+                        + parentFlight.getFlightNumber() + ")");
+            }
         } else {
             airline = resolveActiveAirlineForUpdate(request.airlineId());
-            flightNumber = generateFlightNumber(airline, request);
+            flightNumber = generateFlightNumber(airline, request, parentFlight);
         }
         if (flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalse(
                 flightNumber, request.scheduledDeparture())) {
@@ -268,7 +383,6 @@ public class FlightService {
         Aircraft aircraft = resolveReadyAircraft(request.aircraftId());
         Airport depAirport = resolveActiveAirport(request.departureAirportId(), "Sân bay đi");
         Airport arrAirport = resolveActiveAirport(request.arrivalAirportId(), "Sân bay đến");
-        Flight parentFlight = resolveParentFlight(request.parentFlightId(), null);
 
         Flight flight = new Flight();
         flight.setFlightNumber(flightNumber);
@@ -279,12 +393,8 @@ public class FlightService {
         flight.setScheduledDeparture(request.scheduledDeparture());
         flight.setScheduledArrival(request.scheduledArrival());
         flight.setParentFlight(parentFlight);
-        FlightOperationStatus initialOpStatus = request.operationStatus() != null && !request.operationStatus().isBlank()
-                ? FlightOperationStatus.valueOf(request.operationStatus().trim().toUpperCase())
-                : FlightOperationStatus.DRAFT;
         String normalizedReason = normalizeReason(request.statusReason());
-        validateStatusReason(initialOpStatus, normalizedReason);
-        flight.setOperationStatus(initialOpStatus);
+        flight.setOperationStatus(FlightOperationStatus.DRAFT);
         flight.setStatusReason(normalizedReason);
         flight.setSalesStatus(SalesStatus.CLOSED);
 
@@ -296,6 +406,22 @@ public class FlightService {
     @Transactional
     public FlightResponse update(Long id, FlightRequest request) {
         Flight flight = findOrThrow(id);
+        FlightOperationStatus oldOpStatus = flight.getOperationStatus();
+        if (oldOpStatus == FlightOperationStatus.ARRIVED || oldOpStatus == FlightOperationStatus.CANCELLED) {
+            throw new BusinessException("Chuyến bay đã ở trạng thái kết thúc ("
+                    + operationStatusLabel(oldOpStatus) + ") — không thể chỉnh sửa");
+        }
+        if (oldOpStatus == FlightOperationStatus.DEPARTED) {
+            boolean nonStatusChanged = !flight.getScheduledDeparture().equals(request.scheduledDeparture())
+                    || !flight.getScheduledArrival().equals(request.scheduledArrival())
+                    || !flight.getAircraft().getId().equals(request.aircraftId())
+                    || !flight.getAirline().getId().equals(request.airlineId())
+                    || !flight.getDepartureAirport().getId().equals(request.departureAirportId())
+                    || !flight.getArrivalAirport().getId().equals(request.arrivalAirportId());
+            if (nonStatusChanged) {
+                throw new BusinessException("Chuyến bay đã cất cánh — chỉ được phép cập nhật trạng thái sang Đã hạ cánh");
+            }
+        }
         validateRouteAndSchedule(request);
         String requestedNumber = request.flightNumber() == null || request.flightNumber().isBlank()
                 ? null
@@ -329,14 +455,26 @@ public class FlightService {
             flight.setAircraft(newAircraft);
         }
 
+        boolean routeOrAirlineChanged = !flight.getAirline().getId().equals(request.airlineId())
+                || !flight.getDepartureAirport().getId().equals(request.departureAirportId())
+                || !flight.getArrivalAirport().getId().equals(request.arrivalAirportId());
+        if (routeOrAirlineChanged) {
+            validateNoBooking(flight, "Không thể thay đổi hãng hàng không hoặc tuyến bay khi chuyến bay đã có đặt chỗ");
+        }
+
         Airline airline = resolveActiveAirline(request.airlineId());
         Airport depAirport = resolveActiveAirport(request.departureAirportId(), "Sân bay đi");
         Airport arrAirport = resolveActiveAirport(request.arrivalAirportId(), "Sân bay đến");
-        Flight parentFlight = resolveParentFlight(request.parentFlightId(), id);
+        Flight parentFlight = resolveParentFlight(
+                request.parentFlightId(),
+                id,
+                airline.getId(),
+                depAirport.getId(),
+                arrAirport.getId(),
+                request.scheduledDeparture());
 
         boolean scheduleChanged = !flight.getScheduledDeparture().equals(request.scheduledDeparture())
                 || !flight.getScheduledArrival().equals(request.scheduledArrival());
-        FlightOperationStatus oldOpStatus = flight.getOperationStatus();
 
         flight.setFlightNumber(flightNumber);
         flight.setAirline(airline);
@@ -354,7 +492,9 @@ public class FlightService {
             validateOperationStatusTransition(oldOpStatus, newOpStatus, request.scheduledDeparture());
             flight.setOperationStatus(newOpStatus);
             flight.setStatusReason(normalizedReason);
-            if (newOpStatus == FlightOperationStatus.CANCELLED) {
+            if (newOpStatus == FlightOperationStatus.CANCELLED
+                    || newOpStatus == FlightOperationStatus.DEPARTED
+                    || newOpStatus == FlightOperationStatus.ARRIVED) {
                 flight.setSalesStatus(SalesStatus.CLOSED);
             }
         } else if (request.statusReason() != null) {
@@ -440,7 +580,16 @@ public class FlightService {
         List<PricedFareResponse> fares = flightFareService.getPricedFares(flight.getId());
         List<FlightDetailResponse.FlightPassengerItem> passengers =
                 includePassengers ? loadFlightPassengers(flight.getId()) : List.of();
-        return flightMapper.toDetailResponse(flight, totalSeats, availableSeats, fares, passengers);
+        List<FlightResponse> supplementaryFlights = List.of();
+        if (includePassengers && flight.getParentFlight() == null) {
+            List<Flight> children = flightRepository
+                    .findByParentFlightIdAndIsDeletedFalseOrderByScheduledDepartureAsc(flight.getId());
+            if (children != null && !children.isEmpty()) {
+                supplementaryFlights = mapFlightsWithSeatSummary(children);
+            }
+        }
+        return flightMapper.toDetailResponse(
+                flight, totalSeats, availableSeats, fares, passengers, supplementaryFlights);
     }
 
     private List<FlightDetailResponse.FlightPassengerItem> loadFlightPassengers(Long flightId) {
@@ -506,31 +655,46 @@ public class FlightService {
 
     /**
      * Sinh số hiệu tự động theo quy ước {@code <mã hãng><STT>_<yyyyMMdd>}
-     * (ví dụ {@code 9G401_20260701}). Số hiệu gắn với tuyến + giờ cất cánh nên chuyến
-     * cùng tuyến/giờ ở ngày khác được tái dùng đúng định danh đó; mọi hạng vé trên cùng
-     * chuyến đều dùng chung số hiệu.
+     * (ví dụ {@code 9G401_20260701}). Với chuyến thường cùng tuyến/giờ ở ngày khác thì
+     * tái dùng định danh cũ nếu chưa bị chiếm tại thời điểm đó; riêng chuyến bổ sung
+     * ({@code parentFlight != null}) bắt buộc cấp số hiệu mới khác hoàn toàn chuyến gốc.
      */
-    private String generateFlightNumber(Airline airline, FlightRequest request) {
+    private String generateFlightNumber(Airline airline, FlightRequest request, Flight parentFlight) {
         LocalDateTime departure = request.scheduledDeparture();
         String ymd = departure.toLocalDate().format(FLIGHT_NUMBER_DATE);
 
-        List<String> sameSchedule = flightRepository.findFlightNumbersForSchedule(
-                airline.getId(), request.departureAirportId(), request.arrivalAirportId(),
-                departure.getHour(), departure.getMinute());
-        for (String number : sameSchedule) {
-            String base = baseDesignator(number);
-            if (!base.isBlank()) {
-                return base + "_" + ymd;
+        if (parentFlight == null) {
+            List<String> sameSchedule = flightRepository.findFlightNumbersForSchedule(
+                    airline.getId(), request.departureAirportId(), request.arrivalAirportId(),
+                    departure.getHour(), departure.getMinute());
+            for (String number : sameSchedule) {
+                String base = baseDesignator(number);
+                if (!base.isBlank()) {
+                    String candidate = base + "_" + ymd;
+                    if (!flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalse(
+                            candidate, departure)) {
+                        return candidate;
+                    }
+                }
             }
         }
 
+        String prefix = airline.getAirlineCode().trim().toUpperCase();
+        String parentBase = parentFlight != null ? baseDesignator(parentFlight.getFlightNumber()) : null;
         long sequence = flightRepository
                 .findAllFlightNumbers(airline.getId())
                 .stream()
                 .mapToLong(this::trailingSequence)
                 .max()
                 .orElse(0L) + 1;
-        return airline.getAirlineCode().trim().toUpperCase() + sequence + "_" + ymd;
+        String candidate = prefix + sequence + "_" + ymd;
+        while ((parentBase != null && baseDesignator(candidate).equalsIgnoreCase(parentBase))
+                || flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalse(
+                candidate, departure)) {
+            sequence++;
+            candidate = prefix + sequence + "_" + ymd;
+        }
+        return candidate;
     }
 
     /** Bỏ hậu tố {@code _yyyyMMdd} để lấy phần định danh chuyến. */
@@ -617,16 +781,67 @@ public class FlightService {
         return airport;
     }
 
-    private Flight resolveParentFlight(Long parentFlightId, Long currentFlightId) {
+    private Flight resolveParentFlight(
+            Long parentFlightId,
+            Long currentFlightId,
+            Long airlineId,
+            Long departureAirportId,
+            Long arrivalAirportId,
+            LocalDateTime scheduledDeparture) {
         if (parentFlightId == null) {
             return null;
         }
         if (currentFlightId != null && currentFlightId.equals(parentFlightId)) {
             throw new BusinessException("Chuyến bay bổ sung không thể trỏ về chính nó");
         }
-        return flightRepository.findById(parentFlightId)
+        Flight parent = flightRepository.findWithDetailsById(parentFlightId)
+                .or(() -> flightRepository.findById(parentFlightId))
                 .filter(f -> !Boolean.TRUE.equals(f.getIsDeleted()))
                 .orElseThrow(() -> new ResourceNotFoundException("Chuyến bay gốc không tồn tại"));
+
+        if (parent.getParentFlight() != null) {
+            throw new BusinessException("Chuyến bay gốc đã là chuyến bổ sung — chỉ được chọn chuyến bay gốc cấp 1");
+        }
+        if (parent.getOperationStatus() == FlightOperationStatus.CANCELLED
+                || parent.getOperationStatus() == FlightOperationStatus.DRAFT) {
+            throw new BusinessException("Chỉ được mở chuyến bổ sung từ chuyến bay gốc đã lên lịch và chưa bị hủy");
+        }
+        if (!parent.getAirline().getId().equals(airlineId)) {
+            throw new BusinessException("Chuyến bay bổ sung phải cùng hãng hàng không với chuyến gốc");
+        }
+        if (!parent.getDepartureAirport().getId().equals(departureAirportId)
+                || !parent.getArrivalAirport().getId().equals(arrivalAirportId)) {
+            throw new BusinessException("Chuyến bay bổ sung phải cùng chặng bay với chuyến gốc");
+        }
+        if (!parent.getScheduledDeparture().toLocalDate().equals(scheduledDeparture.toLocalDate())) {
+            throw new BusinessException("Chuyến bay bổ sung phải khởi hành trong cùng ngày với chuyến gốc ("
+                    + parent.getScheduledDeparture().toLocalDate() + ")");
+        }
+        return parent;
+    }
+
+    private String normalizeSeatFilter(String seatFilter) {
+        if (seatFilter == null || seatFilter.isBlank()) {
+            return "";
+        }
+        return switch (seatFilter.trim().toUpperCase()) {
+            case "LOW_SEATS", "SOLD_OUT", "AVAILABLE" -> seatFilter.trim().toUpperCase();
+            default -> "";
+        };
+    }
+
+    private String resolveSeatSortMode(String sortParam) {
+        if (sortParam == null || sortParam.isBlank()) {
+            return null;
+        }
+        String[] parts = sortParam.trim().toLowerCase().split(",");
+        String field = parts[0].trim();
+        String dir = parts.length > 1 ? parts[1].trim() : "asc";
+        return switch (field) {
+            case "available_seats" -> "desc".equals(dir) ? "AVAIL_DESC" : "AVAIL_ASC";
+            case "occupancy" -> "OCCUPANCY_DESC";
+            default -> null;
+        };
     }
 
     private void validateNoBooking(Flight flight, String message) {

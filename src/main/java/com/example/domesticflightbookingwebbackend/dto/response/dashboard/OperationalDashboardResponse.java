@@ -21,8 +21,39 @@ public record OperationalDashboardResponse(
         long bookingsConfirmedToday,
         long passengersToday,
         List<FlightOperationItem> todaySchedule,
-        List<ActionRequiredItem> pendingActions
+        List<ActionRequiredItem> pendingActions,
+        List<FlightOperationItem> highDemandFlights
 ) {
+    public OperationalDashboardResponse(
+            LocalDate date,
+            long flightsToday,
+            long flightsScheduled,
+            long flightsBoarding,
+            long flightsDelayed,
+            long flightsCancelled,
+            long bookingsToday,
+            long bookingsPendingPayment,
+            long bookingsConfirmedToday,
+            long passengersToday,
+            List<FlightOperationItem> todaySchedule,
+            List<ActionRequiredItem> pendingActions) {
+        this(
+                date,
+                flightsToday,
+                flightsScheduled,
+                flightsBoarding,
+                flightsDelayed,
+                flightsCancelled,
+                bookingsToday,
+                bookingsPendingPayment,
+                bookingsConfirmedToday,
+                passengersToday,
+                todaySchedule,
+                pendingActions,
+                List.of()
+        );
+    }
+
     public record FlightOperationItem(
             Long flightId,
             String flightNumber,

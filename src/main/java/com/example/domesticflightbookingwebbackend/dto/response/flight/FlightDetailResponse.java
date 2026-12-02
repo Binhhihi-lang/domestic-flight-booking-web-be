@@ -30,9 +30,56 @@ public record FlightDetailResponse(
         long availableSeats,
         List<PricedFareResponse> fares,
         List<FlightPassengerItem> passengers,
+        List<FlightResponse> supplementaryFlights,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
+    public FlightDetailResponse(
+            Long id,
+            String flightNumber,
+            AirlineResponse airline,
+            AircraftResponse aircraft,
+            AirportResponse departureAirport,
+            AirportResponse arrivalAirport,
+            LocalDateTime scheduledDeparture,
+            LocalDateTime scheduledArrival,
+            long durationMinutes,
+            String operationStatus,
+            String salesStatus,
+            String statusReason,
+            Long parentFlightId,
+            String parentFlightNumber,
+            long totalSeats,
+            long availableSeats,
+            List<PricedFareResponse> fares,
+            List<FlightPassengerItem> passengers,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt) {
+        this(
+                id,
+                flightNumber,
+                airline,
+                aircraft,
+                departureAirport,
+                arrivalAirport,
+                scheduledDeparture,
+                scheduledArrival,
+                durationMinutes,
+                operationStatus,
+                salesStatus,
+                statusReason,
+                parentFlightId,
+                parentFlightNumber,
+                totalSeats,
+                availableSeats,
+                fares,
+                passengers,
+                List.of(),
+                createdAt,
+                updatedAt
+        );
+    }
+
     public record FlightPassengerItem(
             String bookingCode,
             String pnrCode,
