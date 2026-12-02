@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -73,8 +74,42 @@ public class FlightFareService {
 
     @Transactional(readOnly = true)
     public PageData<FlightFareResponse> list(ListQuery query, Long flightId, Long fareClassId) {
+        return list(query, flightId, fareClassId, null, null);
+    }
+
+    /**
+     * Danh sách giá vé có lọc theo khoảng thời gian hiệu lực: giữ các dòng có khoảng
+     * {@code [effective_from, effective_to)} giao với {@code [validFrom 00:00, validTo 24:00)}.
+     */
+    @Transactional(readOnly = true)
+    public PageData<FlightFareResponse> list(
+            ListQuery query, Long flightId, Long fareClassId, LocalDate validFrom, LocalDate validTo) {
+        if (validFrom != null && validTo != null && validTo.isBefore(validFrom)) {
+            throw new BusinessException("Ngày kết thúc khoảng lọc phải sau hoặc bằng ngày bắt đầu");
+        }
         Pageable pageable = PageMapper.toPageable(query, "effectiveFrom", SORT_WHITELIST);
-        Page<FlightFare> page = flightFareRepository.findAll(buildSpec(query, flightId, fareClassId), pageable);
+        Page<FlightFare> page = flightFareRepository.findAll(
+                buildSpec(query, flightId, fareClassId, validFrom, validTo), pageable);
+        return PageMapper.toPageData(page, this::toResponse);
+    }
+
+    /** Các dòng giá đang chồng khoảng hiệu lực với khoảng sắp lưu — hiển thị trong popup phân trang. */
+    @Transactional(readOnly = true)
+    public PageData<FlightFareResponse> listOverlaps(
+            Long flightId,
+            Long fareClassId,
+            LocalDateTime effectiveFrom,
+            LocalDateTime effectiveTo,
+            Long excludeId,
+            ListQuery query) {
+        LocalDateTime from = effectiveFrom != null ? effectiveFrom : LocalDateTime.now();
+        validateEffectiveRange(from, effectiveTo);
+        Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                query.getPageOrDefault() - 1,
+                query.getSizeOrDefault(),
+                org.springframework.data.domain.Sort.by("effectiveFrom").ascending());
+        Page<FlightFare> page = flightFareRepository.findOverlappingFares(
+                flightId, fareClassId, from, effectiveTo, excludeId, pageable);
         return PageMapper.toPageData(page, this::toResponse);
     }
 
@@ -296,8 +331,11 @@ public class FlightFareService {
         if (flightFareRepository.existsOverlappingFare(flightId, fareClassId, effectiveFrom, effectiveTo, excludeId)) {
             log.warn("Trùng khoảng hiệu lực giá vé: flightId={}, fareClassId={}, from={}, to={}",
                     flightId, fareClassId, effectiveFrom, effectiveTo);
+            long overlapCount = Math.max(1L, flightFareRepository.countOverlappingFares(
+                    flightId, fareClassId, effectiveFrom, effectiveTo, excludeId));
             throw new BusinessException(
-                    "Khoảng thời gian hiệu lực bị chồng lấn với một dòng giá khác của cùng chuyến bay và hạng vé");
+                    "Khoảng thời gian hiệu lực bị chồng lấn với " + overlapCount
+                            + " dòng giá khác của cùng chuyến bay và hạng vé");
         }
     }
 
@@ -322,7 +360,8 @@ public class FlightFareService {
         return flightFareMapper.toResponse(fare, adultPrice, childPrice, infantPrice);
     }
 
-    private Specification<FlightFare> buildSpec(ListQuery query, Long flightId, Long fareClassId) {
+    private Specification<FlightFare> buildSpec(
+            ListQuery query, Long flightId, Long fareClassId, LocalDate validFrom, LocalDate validTo) {
         return (root, cq, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.isFalse(root.get("flight").get("isDeleted")));
@@ -332,6 +371,17 @@ public class FlightFareService {
             }
             if (fareClassId != null) {
                 predicates.add(cb.equal(root.get("fareClass").get("id"), fareClassId));
+            }
+
+            if (validTo != null) {
+                // bắt đầu hiệu lực trước khi hết ngày validTo
+                predicates.add(cb.lessThan(root.get("effectiveFrom"), validTo.plusDays(1).atStartOfDay()));
+            }
+            if (validFrom != null) {
+                // chưa kết thúc hiệu lực (hoặc không có hạn) tại đầu ngày validFrom
+                predicates.add(cb.or(
+                        cb.isNull(root.get("effectiveTo")),
+                        cb.greaterThan(root.<LocalDateTime>get("effectiveTo"), validFrom.atStartOfDay())));
             }
 
             String keyword = query.getKeywordOrNull();

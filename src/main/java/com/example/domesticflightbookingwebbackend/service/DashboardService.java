@@ -770,6 +770,10 @@ public class DashboardService {
             long available = row.getAvailableSeats() == null
                     ? Math.max(0L, capacity - booked - held)
                     : row.getAvailableSeats();
+            // Chỉ gợi ý mở chuyến bổ sung khi chuyến gốc đã lấp đầy tối thiểu 95% số ghế
+            if (!FlightPolicy.meetsSupplementaryThreshold(capacity, available)) {
+                continue;
+            }
             String routeStr = f.getDepartureAirport().getAirportCode()
                     + " → " + f.getArrivalAirport().getAirportCode();
             items.add(new OperationalDashboardResponse.FlightOperationItem(

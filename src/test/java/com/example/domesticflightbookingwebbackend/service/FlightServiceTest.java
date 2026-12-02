@@ -97,7 +97,8 @@ class FlightServiceTest {
                 bookingSegmentRepository,
                 flightFareService,
                 seatInventoryService,
-                flightMapper);
+                flightMapper,
+                new RouteDurationEstimator());
         service.setNotificationService(notificationService);
     }
 
@@ -315,6 +316,7 @@ class FlightServiceTest {
     void update_chamChuyenCoLyDo_luuLyDoVaGuiThongBaoDungLinkVaLyDo() {
         Flight flight = existingFlight(55L, "9G77_20261125");
         flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        flight.setSalesStatus(SalesStatus.OPEN);
         when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
         when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
                 .thenReturn(false);
@@ -335,8 +337,8 @@ class FlightServiceTest {
 
         FlightResponse res = service.update(55L, new FlightRequest(
                 "9G77_20261125", 1L, 3L, 1L, 3L,
-                LocalDateTime.of(2026, 11, 25, 6, 45),
-                LocalDateTime.of(2026, 11, 25, 8, 10),
+                LocalDateTime.of(2026, 11, 25, 6, 0),
+                LocalDateTime.of(2026, 11, 25, 7, 25),
                 "DELAYED", "OPEN", null, "Thời tiết xấu tại sân bay Nội Bài"));
 
         assertThat(res.operationStatus()).isEqualTo("DELAYED");
@@ -390,6 +392,8 @@ class FlightServiceTest {
     @Test
     void update_doiNgayKhoiHanh_tuCapNhatHauToNgaySoHieu() {
         Flight flight = existingFlight(55L, "9G77_20260701");
+        flight.setOperationStatus(FlightOperationStatus.DRAFT);
+        flight.setSalesStatus(SalesStatus.CLOSED);
         flight.setScheduledDeparture(LocalDateTime.of(2026, 7, 1, 8, 0));
         flight.setScheduledArrival(LocalDateTime.of(2026, 7, 1, 9, 25));
         when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
@@ -404,15 +408,45 @@ class FlightServiceTest {
                 "9G77_20260701", 1L, 3L, 1L, 3L,
                 LocalDateTime.of(2026, 8, 15, 8, 0),
                 LocalDateTime.of(2026, 8, 15, 9, 25),
-                "SCHEDULED", "OPEN", null, null));
+                "DRAFT", "CLOSED", null, null));
 
         assertThat(res.flightNumber()).isEqualTo("9G77_20260815");
+    }
+
+    @Test
+    void update_dangMoBanHoacDaCoKhach_chanChinhGioBay() {
+        Flight openFlight = existingFlight(55L, "VN165_20261205");
+        openFlight.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        openFlight.setSalesStatus(SalesStatus.OPEN);
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(openFlight));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> service.update(55L, new FlightRequest(
+                "VN165_20261205", 1L, 3L, 1L, 3L,
+                openFlight.getScheduledDeparture().plusMinutes(30),
+                openFlight.getScheduledArrival().plusMinutes(30),
+                "SCHEDULED", "OPEN", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("đang mở bán");
+
+        // Đã đóng bán nhưng đã có khách đặt chỗ cũng chặn chỉnh giờ bay
+        openFlight.setSalesStatus(SalesStatus.CLOSED);
+        when(bookingSegmentRepository.existsByFlightId(55L)).thenReturn(true);
+        assertThatThrownBy(() -> service.update(55L, new FlightRequest(
+                "VN165_20261205", 1L, 3L, 1L, 3L,
+                openFlight.getScheduledDeparture().plusMinutes(30),
+                openFlight.getScheduledArrival().plusMinutes(30),
+                "SCHEDULED", "CLOSED", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("đặt chỗ");
     }
 
     @Test
     void update_trangThaiVanHanhBoarding_guiThongBaoChoKhachVaAdminStaff() {
         Flight flight = existingFlight(55L, "9G77_20261125");
         flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        flight.setSalesStatus(SalesStatus.OPEN);
         LocalDateTime nearDep = LocalDateTime.now().plusHours(1);
         LocalDateTime nearArr = nearDep.plusMinutes(85);
         flight.setScheduledDeparture(nearDep);
@@ -463,8 +497,11 @@ class FlightServiceTest {
     void update_chuyenTrangThaiSaiVongDoiHoacChuaDenGio_nemBusinessException() {
         Flight scheduledFuture = existingFlight(55L, "9G77_20261225");
         scheduledFuture.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        scheduledFuture.setSalesStatus(SalesStatus.OPEN);
         LocalDateTime futureDep = LocalDateTime.now().plusDays(5);
         LocalDateTime futureArr = futureDep.plusMinutes(90);
+        scheduledFuture.setScheduledDeparture(futureDep);
+        scheduledFuture.setScheduledArrival(futureArr);
 
         when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(scheduledFuture));
         when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
@@ -538,6 +575,11 @@ class FlightServiceTest {
         parent.setScheduledArrival(arrTime);
 
         when(flightRepository.findWithDetailsById(10L)).thenReturn(Optional.of(parent));
+        FlightSeatRepository.FlightSeatSummary fullSummary = mock(FlightSeatRepository.FlightSeatSummary.class);
+        when(fullSummary.getFlightId()).thenReturn(10L);
+        when(fullSummary.getTotalSeats()).thenReturn(180L);
+        when(fullSummary.getAvailableSeats()).thenReturn(5L); // 97.2% >= 95%
+        when(flightSeatRepository.summarizeSeatsByFlightIds(List.of(10L))).thenReturn(List.of(fullSummary));
         when(airlineRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(airline));
         when(aircraftRepository.findById(3L)).thenReturn(Optional.of(aircraft));
         when(aircraftSeatRepository.countByAircraftId(3L)).thenReturn(180L);
@@ -567,10 +609,16 @@ class FlightServiceTest {
     void create_chuyenBoSungKhacNgayHoacKhacTuyenHoacLongCap_nemBusinessException() {
         Flight parent = existingFlight(10L, "VN165_20261205");
         parent.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        parent.setSalesStatus(SalesStatus.OPEN);
         parent.setScheduledDeparture(LocalDateTime.of(2026, 12, 5, 8, 0));
         parent.setScheduledArrival(LocalDateTime.of(2026, 12, 5, 9, 25));
 
         when(flightRepository.findWithDetailsById(10L)).thenReturn(Optional.of(parent));
+        FlightSeatRepository.FlightSeatSummary fullSummary = mock(FlightSeatRepository.FlightSeatSummary.class);
+        when(fullSummary.getFlightId()).thenReturn(10L);
+        when(fullSummary.getTotalSeats()).thenReturn(200L);
+        when(fullSummary.getAvailableSeats()).thenReturn(10L); // đúng 95%
+        when(flightSeatRepository.summarizeSeatsByFlightIds(List.of(10L))).thenReturn(List.of(fullSummary));
 
         // Khác ngày khởi hành
         assertThatThrownBy(() -> service.create(new FlightRequest(
@@ -600,6 +648,102 @@ class FlightServiceTest {
                 null, null, 10L, null)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("cấp 1");
+    }
+
+    @Test
+    void create_gioDenQuaNgayHoacQua4Gio_nemBusinessException() {
+        // Ngày đến sau ngày khởi hành (bay qua ngày)
+        assertThatThrownBy(() -> service.create(new FlightRequest(
+                null, 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 12, 1, 22, 30),
+                LocalDateTime.of(2026, 12, 2, 0, 15),
+                null, null, null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("trùng ngày khởi hành");
+
+        // Thời gian bay quá 4 giờ (241 phút) trong cùng ngày
+        assertThatThrownBy(() -> service.create(new FlightRequest(
+                null, 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 12, 1, 8, 0),
+                LocalDateTime.of(2026, 12, 1, 12, 1),
+                null, null, null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("240 phút");
+    }
+
+    @Test
+    void update_chuaMoBanChiChoPhepHuyChuyen() {
+        Flight closedFlight = existingFlight(55L, "VN165_20261205");
+        closedFlight.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        closedFlight.setSalesStatus(SalesStatus.CLOSED);
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(closedFlight));
+        when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalseAndIdNot(any(), any(), any()))
+                .thenReturn(false);
+        when(airlineRepository.findById(1L)).thenReturn(Optional.of(closedFlight.getAirline()));
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(closedFlight.getDepartureAirport()));
+        when(airportRepository.findById(3L)).thenReturn(Optional.of(closedFlight.getArrivalAirport()));
+        when(flightRepository.save(any(Flight.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingSegmentRepository.findByFlightId(55L)).thenReturn(List.of());
+
+        // Đổi sang DELAYED khi chưa mở bán bị chặn
+        assertThatThrownBy(() -> service.update(55L, new FlightRequest(
+                "VN165_20261205", 1L, 3L, 1L, 3L,
+                closedFlight.getScheduledDeparture(), closedFlight.getScheduledArrival(),
+                "DELAYED", "CLOSED", null, "Thời tiết xấu")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chưa mở bán");
+
+        // Hủy chuyến (CANCELLED) khi chưa mở bán vẫn được phép
+        FlightResponse cancelled = service.update(55L, new FlightRequest(
+                "VN165_20261205", 1L, 3L, 1L, 3L,
+                closedFlight.getScheduledDeparture(), closedFlight.getScheduledArrival(),
+                "CANCELLED", "CLOSED", null, "Hủy trước khi mở bán"));
+        assertThat(cancelled.operationStatus()).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void create_chuyenBoSungChuyenGocChuaMoBanHoacChuaDu95PhanTram_nemBusinessException() {
+        Flight parent = existingFlight(10L, "VN165_20261205");
+        parent.setOperationStatus(FlightOperationStatus.SCHEDULED);
+        parent.setSalesStatus(SalesStatus.CLOSED);
+        parent.setScheduledDeparture(LocalDateTime.of(2026, 12, 5, 8, 0));
+        parent.setScheduledArrival(LocalDateTime.of(2026, 12, 5, 9, 25));
+        when(flightRepository.findWithDetailsById(10L)).thenReturn(Optional.of(parent));
+
+        assertThatThrownBy(() -> service.create(new FlightRequest(
+                null, 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 12, 5, 10, 0),
+                LocalDateTime.of(2026, 12, 5, 11, 25),
+                null, null, 10L, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chưa mở bán");
+
+        // Mở bán nhưng mới lấp đầy 94% (188/200) -> bị chặn
+        parent.setSalesStatus(SalesStatus.OPEN);
+        FlightSeatRepository.FlightSeatSummary under95 = mock(FlightSeatRepository.FlightSeatSummary.class);
+        when(under95.getFlightId()).thenReturn(10L);
+        when(under95.getTotalSeats()).thenReturn(200L);
+        when(under95.getAvailableSeats()).thenReturn(12L);
+        when(flightSeatRepository.summarizeSeatsByFlightIds(List.of(10L))).thenReturn(List.of(under95));
+
+        assertThatThrownBy(() -> service.create(new FlightRequest(
+                null, 1L, 3L, 1L, 3L,
+                LocalDateTime.of(2026, 12, 5, 10, 0),
+                LocalDateTime.of(2026, 12, 5, 11, 25),
+                null, null, 10L, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("95%");
+    }
+
+    @Test
+    void getRouteDuration_tinhThoiGianBayDuKienTheoChang() {
+        when(airportRepository.findById(1L)).thenReturn(Optional.of(airport(1L, "HAN")));
+        when(airportRepository.findById(2L)).thenReturn(Optional.of(airport(2L, "SGN")));
+
+        var res = service.getRouteDuration(1L, 2L);
+        assertThat(res.expectedMinutes()).isBetween(110, 145);
+        assertThat(res.warnMinutes()).isGreaterThan(res.expectedMinutes());
+        assertThat(res.maxMinutes()).isEqualTo(240L);
     }
 
     @Test

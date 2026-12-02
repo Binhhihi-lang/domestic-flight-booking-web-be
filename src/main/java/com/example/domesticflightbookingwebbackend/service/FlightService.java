@@ -8,6 +8,8 @@ import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightDet
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightSearchResult;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.PricedFareResponse;
+import com.example.domesticflightbookingwebbackend.dto.response.flight.RouteDurationResponse;
+import java.time.Duration;
 import com.example.domesticflightbookingwebbackend.entity.Aircraft;
 import com.example.domesticflightbookingwebbackend.entity.Airline;
 import com.example.domesticflightbookingwebbackend.entity.Airport;
@@ -84,6 +86,7 @@ public class FlightService {
     private final FlightFareService flightFareService;
     private final SeatInventoryService seatInventoryService;
     private final FlightMapper flightMapper;
+    private final RouteDurationEstimator routeDurationEstimator;
     private NotificationService notificationService;
     private PassengerRepository passengerRepository;
     private SeatHoldRepository seatHoldRepository;
@@ -342,9 +345,23 @@ public class FlightService {
         return buildDetailResponse(flight, true);
     }
 
+    /** Thời gian bay dự kiến của một chặng — phục vụ cảnh báo trên form tạo/sửa chuyến. */
+    @Transactional(readOnly = true)
+    public RouteDurationResponse getRouteDuration(Long departureAirportId, Long arrivalAirportId) {
+        Airport dep = airportRepository.findById(departureAirportId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sân bay đi không tồn tại"));
+        Airport arr = airportRepository.findById(arrivalAirportId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sân bay đến không tồn tại"));
+        return routeDurationEstimator.estimateMinutes(dep, arr)
+                .map(expected -> new RouteDurationResponse(
+                        expected, routeDurationEstimator.warnMinutes(expected), FlightPolicy.MAX_FLIGHT_MINUTES))
+                .orElseGet(() -> new RouteDurationResponse(null, null, FlightPolicy.MAX_FLIGHT_MINUTES));
+    }
+
     @Transactional
     public FlightResponse create(FlightRequest request) {
         validateRouteAndSchedule(request);
+        validateScheduleWindow(request.scheduledDeparture(), request.scheduledArrival());
         if (request.operationStatus() != null && !request.operationStatus().isBlank()
                 && !"DRAFT".equalsIgnoreCase(request.operationStatus().trim())) {
             throw new BusinessException("Chuyến bay mới khởi tạo bắt buộc ở trạng thái Nháp (DRAFT)");
@@ -355,7 +372,8 @@ public class FlightService {
                 request.airlineId(),
                 request.departureAirportId(),
                 request.arrivalAirportId(),
-                request.scheduledDeparture());
+                request.scheduledDeparture(),
+                true);
 
         // Nhập tay thì kiểm tra trùng trước; bỏ trống mới cần hãng để sinh số hiệu tự động.
         Airline airline = null;
@@ -423,6 +441,13 @@ public class FlightService {
             }
         }
         validateRouteAndSchedule(request);
+        boolean scheduleOrRouteChanged = !flight.getScheduledDeparture().equals(request.scheduledDeparture())
+                || !flight.getScheduledArrival().equals(request.scheduledArrival())
+                || !flight.getDepartureAirport().getId().equals(request.departureAirportId())
+                || !flight.getArrivalAirport().getId().equals(request.arrivalAirportId());
+        if (scheduleOrRouteChanged) {
+            validateScheduleWindow(request.scheduledDeparture(), request.scheduledArrival());
+        }
         String requestedNumber = request.flightNumber() == null || request.flightNumber().isBlank()
                 ? null
                 : request.flightNumber().trim().toUpperCase();
@@ -455,6 +480,17 @@ public class FlightService {
             flight.setAircraft(newAircraft);
         }
 
+        boolean scheduleChanged = !flight.getScheduledDeparture().equals(request.scheduledDeparture())
+                || !flight.getScheduledArrival().equals(request.scheduledArrival());
+        if (scheduleChanged) {
+            if (flight.getSalesStatus() == SalesStatus.OPEN) {
+                throw new BusinessException(
+                        "Chuyến bay đang mở bán — không thể chỉnh sửa giờ khởi hành và giờ đến dự kiến");
+            }
+            validateNoBooking(flight,
+                    "Không thể chỉnh sửa giờ khởi hành và giờ đến dự kiến khi chuyến bay đã có đặt chỗ");
+        }
+
         boolean routeOrAirlineChanged = !flight.getAirline().getId().equals(request.airlineId())
                 || !flight.getDepartureAirport().getId().equals(request.departureAirportId())
                 || !flight.getArrivalAirport().getId().equals(request.arrivalAirportId());
@@ -465,16 +501,17 @@ public class FlightService {
         Airline airline = resolveActiveAirline(request.airlineId());
         Airport depAirport = resolveActiveAirport(request.departureAirportId(), "Sân bay đi");
         Airport arrAirport = resolveActiveAirport(request.arrivalAirportId(), "Sân bay đến");
+        Long existingParentId = flight.getParentFlight() != null ? flight.getParentFlight().getId() : null;
+        Long effectiveParentId = existingParentId != null ? existingParentId : request.parentFlightId();
+        boolean requireParentEligibility = effectiveParentId != null && !effectiveParentId.equals(existingParentId);
         Flight parentFlight = resolveParentFlight(
-                request.parentFlightId(),
+                effectiveParentId,
                 id,
                 airline.getId(),
                 depAirport.getId(),
                 arrAirport.getId(),
-                request.scheduledDeparture());
-
-        boolean scheduleChanged = !flight.getScheduledDeparture().equals(request.scheduledDeparture())
-                || !flight.getScheduledArrival().equals(request.scheduledArrival());
+                request.scheduledDeparture(),
+                requireParentEligibility);
 
         flight.setFlightNumber(flightNumber);
         flight.setAirline(airline);
@@ -490,6 +527,7 @@ public class FlightService {
             String normalizedReason = normalizeReason(request.statusReason());
             validateStatusReason(newOpStatus, normalizedReason);
             validateOperationStatusTransition(oldOpStatus, newOpStatus, request.scheduledDeparture());
+            validateSalesOpenForStatusChange(flight, oldOpStatus, newOpStatus);
             flight.setOperationStatus(newOpStatus);
             flight.setStatusReason(normalizedReason);
             if (newOpStatus == FlightOperationStatus.CANCELLED
@@ -729,6 +767,42 @@ public class FlightService {
         }
     }
 
+    /**
+     * Ràng buộc khung giờ bay nội địa: giờ đến cùng ngày khởi hành (ngày đến trước hoặc sau ngày đi
+     * đều là sai dữ liệu) và thời gian bay không quá {@link FlightPolicy#MAX_FLIGHT_MINUTES} phút.
+     */
+    private void validateScheduleWindow(LocalDateTime departure, LocalDateTime arrival) {
+        if (arrival.toLocalDate().isBefore(departure.toLocalDate())) {
+            throw new BusinessException("Ngày đến dự kiến không được trước ngày khởi hành");
+        }
+        if (arrival.toLocalDate().isAfter(departure.toLocalDate())) {
+            throw new BusinessException("Ngày đến dự kiến phải trùng ngày khởi hành "
+                    + "(chuyến bay nội địa không bay qua ngày) — vui lòng kiểm tra lại giờ đến");
+        }
+        long minutes = Duration.between(departure, arrival).toMinutes();
+        if (minutes > FlightPolicy.MAX_FLIGHT_MINUTES) {
+            throw new BusinessException("Thời gian bay " + minutes + " phút vượt quá giới hạn "
+                    + FlightPolicy.MAX_FLIGHT_MINUTES + " phút của tuyến nội địa");
+        }
+    }
+
+    /**
+     * Chỉ chuyến đang mở bán mới được cập nhật trạng thái vận hành (trừ hủy chuyến, và bước
+     * Đã cất cánh → Đã hạ cánh vì chuyến đã tự đóng bán khi cất cánh).
+     */
+    private void validateSalesOpenForStatusChange(
+            Flight flight, FlightOperationStatus oldStatus, FlightOperationStatus newStatus) {
+        if (oldStatus == newStatus
+                || newStatus == FlightOperationStatus.CANCELLED
+                || oldStatus == FlightOperationStatus.DEPARTED) {
+            return;
+        }
+        if (flight.getSalesStatus() != SalesStatus.OPEN) {
+            throw new BusinessException("Chuyến bay chưa mở bán — chỉ được cập nhật trạng thái vận hành "
+                    + "khi chuyến đang mở bán (có thể hủy chuyến bất cứ lúc nào chưa kết thúc)");
+        }
+    }
+
     private Airline resolveActiveAirline(Long airlineId) {
         Airline airline = airlineRepository.findById(airlineId)
                 .filter(a -> !Boolean.TRUE.equals(a.getIsDeleted()))
@@ -787,7 +861,8 @@ public class FlightService {
             Long airlineId,
             Long departureAirportId,
             Long arrivalAirportId,
-            LocalDateTime scheduledDeparture) {
+            LocalDateTime scheduledDeparture,
+            boolean requireParentEligibility) {
         if (parentFlightId == null) {
             return null;
         }
@@ -802,9 +877,27 @@ public class FlightService {
         if (parent.getParentFlight() != null) {
             throw new BusinessException("Chuyến bay gốc đã là chuyến bổ sung — chỉ được chọn chuyến bay gốc cấp 1");
         }
-        if (parent.getOperationStatus() == FlightOperationStatus.CANCELLED
-                || parent.getOperationStatus() == FlightOperationStatus.DRAFT) {
-            throw new BusinessException("Chỉ được mở chuyến bổ sung từ chuyến bay gốc đã lên lịch và chưa bị hủy");
+        if (requireParentEligibility) {
+            if (parent.getOperationStatus() == FlightOperationStatus.CANCELLED
+                    || parent.getOperationStatus() == FlightOperationStatus.DRAFT
+                    || parent.getOperationStatus() == FlightOperationStatus.DEPARTED
+                    || parent.getOperationStatus() == FlightOperationStatus.ARRIVED) {
+                throw new BusinessException("Chỉ được mở chuyến bổ sung từ chuyến bay gốc đã lên lịch, chưa cất cánh và chưa bị hủy");
+            }
+            if (parent.getSalesStatus() != SalesStatus.OPEN) {
+                throw new BusinessException("Chuyến bay gốc chưa mở bán — chỉ được mở chuyến bổ sung từ chuyến đang mở bán");
+            }
+            FlightSeatRepository.FlightSeatSummary seatSummary = flightSeatRepository
+                    .summarizeSeatsByFlightIds(List.of(parent.getId())).stream().findFirst().orElse(null);
+            long totalSeats = seatSummary == null || seatSummary.getTotalSeats() == null ? 0L : seatSummary.getTotalSeats();
+            long availableSeats = seatSummary == null || seatSummary.getAvailableSeats() == null
+                    ? 0L : seatSummary.getAvailableSeats();
+            if (!FlightPolicy.meetsSupplementaryThreshold(totalSeats, availableSeats)) {
+                throw new BusinessException(String.format(
+                        "Chuyến bay gốc mới lấp đầy %.1f%% — cần đạt tối thiểu %d%% số ghế mới được mở chuyến bổ sung",
+                        FlightPolicy.occupancyPercent(totalSeats, availableSeats),
+                        FlightPolicy.SUPPLEMENTARY_MIN_OCCUPANCY_PERCENT));
+            }
         }
         if (!parent.getAirline().getId().equals(airlineId)) {
             throw new BusinessException("Chuyến bay bổ sung phải cùng hãng hàng không với chuyến gốc");
