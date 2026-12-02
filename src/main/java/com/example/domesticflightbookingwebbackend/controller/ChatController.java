@@ -10,9 +10,11 @@ import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatAgentRe
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatAttachmentResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatConversationResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatMessageResponse;
+import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatPresenceResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatUnreadCountResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.common.ImageUploadResponse;
 import com.example.domesticflightbookingwebbackend.security.SecurityUtils;
+import com.example.domesticflightbookingwebbackend.service.ChatPresenceService;
 import com.example.domesticflightbookingwebbackend.service.ChatService;
 import com.example.domesticflightbookingwebbackend.service.ImageUploadService;
 import jakarta.validation.Valid;
@@ -42,6 +44,7 @@ import java.util.List;
 public class ChatController {
 
     private final ChatService chatService;
+    private final ChatPresenceService chatPresenceService;
     private final ImageUploadService imageUploadService;
 
     @PostMapping("/conversations")
@@ -171,5 +174,11 @@ public class ChatController {
     @PreAuthorize("hasAuthority('CHAT_SUPPORT_REASSIGN')")
     public ApiResponse<List<ChatAgentResponse>> listSupportAgents() {
         return ApiResponse.success(chatService.listSupportAgents());
+    }
+
+    @GetMapping("/presence")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<ChatPresenceResponse> getPresence() {
+        return ApiResponse.success(chatPresenceService.getPresenceSnapshot());
     }
 }

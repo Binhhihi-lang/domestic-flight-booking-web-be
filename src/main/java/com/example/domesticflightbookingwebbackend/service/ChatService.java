@@ -363,6 +363,9 @@ public class ChatService {
     public ChatMessageResponse sendMessage(Long senderId, boolean isSupport, SendChatMessageRequest request) {
         User sender = loadActiveUser(senderId);
         ChatConversation conversation = loadConversationOrThrow(request.conversationId());
+        if (isSupport) {
+            chatPresenceService.refreshStaffPresence(senderId);
+        }
         return sendMessageInternal(sender, conversation, request, !isSupport);
     }
 
