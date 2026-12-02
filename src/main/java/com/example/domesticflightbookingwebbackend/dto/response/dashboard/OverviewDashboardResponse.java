@@ -27,8 +27,49 @@ public record OverviewDashboardResponse(
         List<TopRouteItem> topRoutes,
         List<BookingSummaryResponse> recentBookings,
         List<AirlineRevenueItem> revenueByAirline,
-        List<BookingStatusCountItem> bookingsByStatus
+        List<BookingStatusCountItem> bookingsByStatus,
+        List<OperationalDashboardResponse.FlightOperationItem> highDemandFlights
 ) {
+    public OverviewDashboardResponse(
+            BigDecimal revenueToday,
+            BigDecimal revenueMonth,
+            BigDecimal revenueTotal,
+            long bookingsToday,
+            long bookingsMonth,
+            long bookingsTotal,
+            long paxToday,
+            long paxMonth,
+            long flightsToday,
+            long flightsDelayedToday,
+            double occupancyRatePercent,
+            double cancelRatePercent,
+            List<DailyRevenueItem> revenueByDay,
+            List<TopRouteItem> topRoutes,
+            List<BookingSummaryResponse> recentBookings,
+            List<AirlineRevenueItem> revenueByAirline,
+            List<BookingStatusCountItem> bookingsByStatus) {
+        this(
+                revenueToday,
+                revenueMonth,
+                revenueTotal,
+                bookingsToday,
+                bookingsMonth,
+                bookingsTotal,
+                paxToday,
+                paxMonth,
+                flightsToday,
+                flightsDelayedToday,
+                occupancyRatePercent,
+                cancelRatePercent,
+                revenueByDay,
+                topRoutes,
+                recentBookings,
+                revenueByAirline,
+                bookingsByStatus,
+                List.of()
+        );
+    }
+
     public record DailyRevenueItem(
             LocalDate date,
             String dayLabel,

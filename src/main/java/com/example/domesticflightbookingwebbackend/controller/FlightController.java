@@ -46,13 +46,14 @@ public class FlightController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate departureDate,
             @RequestParam(name = "operation_status", required = false) String operationStatus,
             @RequestParam(name = "sales_status", required = false) String salesStatus,
-            @RequestParam(name = "status", required = false) String status) {
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "seat_filter", required = false) String seatFilter) {
         String effectiveOpStatus = (operationStatus != null && !operationStatus.isBlank())
                 ? operationStatus
                 : status;
         return ApiResponse.success(flightService.list(
                 query, airlineId, departureAirportId, arrivalAirportId,
-                departureDate, effectiveOpStatus, salesStatus));
+                departureDate, effectiveOpStatus, salesStatus, seatFilter));
     }
 
     @GetMapping("/{id}")

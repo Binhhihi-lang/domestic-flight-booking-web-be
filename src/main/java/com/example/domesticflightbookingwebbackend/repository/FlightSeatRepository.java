@@ -90,6 +90,49 @@ public interface FlightSeatRepository extends JpaRepository<FlightSeat, Long> {
     }
 
     /**
+     * Lấy top các chuyến bay gốc sắp khởi hành đang mở bán có tỷ lệ lấp đầy (BOOKED + HOLD) cao nhất
+     * để gợi ý mở chuyến bay bổ sung trên Dashboard.
+     */
+    @Query("""
+            SELECT fs.flight.id AS flightId,
+                   COUNT(fs.id) AS totalSeats,
+                   SUM(CASE WHEN fs.status = com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.BOOKED THEN 1L ELSE 0L END) AS bookedSeats,
+                   SUM(CASE WHEN fs.status = com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.HOLD THEN 1L ELSE 0L END) AS heldSeats,
+                   SUM(CASE WHEN fs.status = com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.AVAILABLE THEN 1L ELSE 0L END) AS availableSeats
+            FROM FlightSeat fs
+            JOIN fs.flight f
+            WHERE f.isDeleted = false
+              AND f.parentFlight IS NULL
+              AND f.salesStatus = com.example.domesticflightbookingwebbackend.entity.SalesStatus.OPEN
+              AND f.operationStatus IN (
+                  com.example.domesticflightbookingwebbackend.entity.FlightOperationStatus.SCHEDULED,
+                  com.example.domesticflightbookingwebbackend.entity.FlightOperationStatus.DELAYED
+              )
+              AND f.scheduledDeparture >= :now
+            GROUP BY fs.flight.id
+            HAVING SUM(CASE WHEN fs.status IN (
+                  com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.BOOKED,
+                  com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.HOLD
+            ) THEN 1L ELSE 0L END) > 0
+            ORDER BY (SUM(CASE WHEN fs.status IN (
+                  com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.BOOKED,
+                  com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.HOLD
+            ) THEN 1L ELSE 0L END) * 1.0 / COUNT(fs.id)) DESC,
+            SUM(CASE WHEN fs.status = com.example.domesticflightbookingwebbackend.entity.FlightSeatStatus.AVAILABLE THEN 1L ELSE 0L END) ASC
+            """)
+    List<HighDemandFlightSeatRow> findTopHighDemandFlights(
+            @Param("now") java.time.LocalDateTime now,
+            org.springframework.data.domain.Pageable pageable);
+
+    interface HighDemandFlightSeatRow {
+        Long getFlightId();
+        Long getTotalSeats();
+        Long getBookedSeats();
+        Long getHeldSeats();
+        Long getAvailableSeats();
+    }
+
+    /**
      * Khóa ghế nguyên tử chống tranh chấp (DB v0.5 mục 5.2):
      * chỉ đổi sang HOLD và tăng version nếu ghế đang AVAILABLE.
      *
