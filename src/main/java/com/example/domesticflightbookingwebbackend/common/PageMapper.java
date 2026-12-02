@@ -50,6 +50,17 @@ public final class PageMapper {
      * {@code defaultSortField} truyền thẳng tên property entity.
      */
     public static Pageable toPageable(ListQuery query, String defaultSortField, String... allowedSortFields) {
+        return toPageable(query, defaultSortField, Sort.Direction.ASC, allowedSortFields);
+    }
+
+    /**
+     * Dựng {@link Pageable} với hướng sắp xếp mặc định chỉ định (ví dụ {@code DESC} cho danh sách đơn mới nhất).
+     */
+    public static Pageable toPageable(
+            ListQuery query,
+            String defaultSortField,
+            Sort.Direction defaultDirection,
+            String... allowedSortFields) {
         int page = query.getPageOrDefault() - 1;   // API 1-based → Spring 0-based
         int size = query.getSizeOrDefault();
 
@@ -59,7 +70,8 @@ public final class PageMapper {
                     : Sort.Direction.ASC;
             return PageRequest.of(page, size, Sort.by(direction, toEntityProperty(query.getSortField())));
         }
-        return PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, defaultSortField));
+        Sort.Direction dir = defaultDirection == null ? Sort.Direction.ASC : defaultDirection;
+        return PageRequest.of(page, size, Sort.by(dir, defaultSortField));
     }
 
     /** {@code created_at} → {@code createdAt} (tên field API → property entity). */

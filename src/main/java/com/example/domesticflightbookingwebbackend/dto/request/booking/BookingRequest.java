@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -57,6 +58,7 @@ public record BookingRequest(
             String gender,
 
             @NotNull(message = "Ngày sinh hành khách không được để trống")
+            @PastOrPresent(message = "Ngày sinh hành khách không được ở tương lai")
             LocalDate birthDate,
 
             @NotBlank(message = "Loại hành khách không được để trống")

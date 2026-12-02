@@ -71,6 +71,16 @@ class PageMapperTest {
     }
 
     @Test
+    void toPageable_dungHuongSapXepMacDinhDuocTruyenVao() {
+        ListQuery query = new ListQuery();
+
+        Pageable pageable = PageMapper.toPageable(
+                query, "createdAt", Sort.Direction.DESC, "created_at");
+
+        assertThat(pageable.getSort().getOrderFor("createdAt").getDirection()).isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
     void toPageable_chuyenSnakeCaseSangTenPropertyEntity() {
         // Whitelist dùng tên field hợp đồng API (created_at), nhưng Spring Data cần
         // tên property entity (createdAt). Sai chỗ này gây PropertyReferenceException

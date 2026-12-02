@@ -61,6 +61,8 @@ public record BookingDetailResponse(
             String arrivalCityName,
             LocalDateTime scheduledDeparture,
             LocalDateTime scheduledArrival,
+            String operationStatus,
+            String statusReason,
             Long fareClassId,
             String fareClassCode,
             String fareClassName,

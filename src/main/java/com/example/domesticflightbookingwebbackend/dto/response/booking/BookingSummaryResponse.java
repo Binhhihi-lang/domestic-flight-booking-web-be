@@ -47,6 +47,8 @@ public record BookingSummaryResponse(
             String arrivalCityName,
             LocalDateTime scheduledDeparture,
             LocalDateTime scheduledArrival,
+            String operationStatus,
+            String statusReason,
             String fareClassCode,
             String fareClassName,
             String seatClass
