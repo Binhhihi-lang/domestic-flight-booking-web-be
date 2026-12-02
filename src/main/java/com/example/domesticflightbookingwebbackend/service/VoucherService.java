@@ -311,7 +311,7 @@ public class VoucherService extends BaseCrudService<Voucher, Long, VoucherReques
                         voucher.getDescription() != null
                                 ? voucher.getDescription()
                                 : "Voucher đã được thêm vào ví của bạn. Hạn dùng đến " + voucher.getEndDate() + ".",
-                        "/account/vouchers",
+                        "/account/vouchers/" + savedUv.getId(),
                         "voucher_assigned:" + savedUv.getId());
             }
             count++;
