@@ -46,6 +46,48 @@ public interface FlightFareRepository extends JpaRepository<FlightFare, Long>, J
             @Param("excludeId") Long excludeId);
 
     /** Lấy danh sách giá đang có hiệu lực tại thời điểm {@code now} cho một tập chuyến bay (chống N+1 khi search). */
+    /** Đếm các dòng giá bị chồng khoảng hiệu lực (dùng cho thông báo lỗi). */
+    @Query("""
+            SELECT COUNT(ff) FROM FlightFare ff
+            WHERE ff.flight.id = :flightId
+              AND ff.fareClass.id = :fareClassId
+              AND (:excludeId IS NULL OR ff.id <> :excludeId)
+              AND ff.effectiveFrom < COALESCE(:effectiveTo, ff.effectiveFrom + 100000 YEAR)
+              AND COALESCE(ff.effectiveTo, :effectiveFrom + 100000 YEAR) > :effectiveFrom
+            """)
+    long countOverlappingFares(
+            @Param("flightId") Long flightId,
+            @Param("fareClassId") Long fareClassId,
+            @Param("effectiveFrom") LocalDateTime effectiveFrom,
+            @Param("effectiveTo") LocalDateTime effectiveTo,
+            @Param("excludeId") Long excludeId);
+
+    /** Danh sách phân trang các dòng giá bị chồng khoảng hiệu lực — popup cảnh báo trên màn bảng giá. */
+    @EntityGraph(attributePaths = {"flight", "fareClass", "fareClass.airline"})
+    @Query(value = """
+            SELECT ff FROM FlightFare ff
+            WHERE ff.flight.id = :flightId
+              AND ff.fareClass.id = :fareClassId
+              AND (:excludeId IS NULL OR ff.id <> :excludeId)
+              AND ff.effectiveFrom < COALESCE(:effectiveTo, ff.effectiveFrom + 100000 YEAR)
+              AND COALESCE(ff.effectiveTo, :effectiveFrom + 100000 YEAR) > :effectiveFrom
+            """,
+            countQuery = """
+            SELECT COUNT(ff) FROM FlightFare ff
+            WHERE ff.flight.id = :flightId
+              AND ff.fareClass.id = :fareClassId
+              AND (:excludeId IS NULL OR ff.id <> :excludeId)
+              AND ff.effectiveFrom < COALESCE(:effectiveTo, ff.effectiveFrom + 100000 YEAR)
+              AND COALESCE(ff.effectiveTo, :effectiveFrom + 100000 YEAR) > :effectiveFrom
+            """)
+    Page<FlightFare> findOverlappingFares(
+            @Param("flightId") Long flightId,
+            @Param("fareClassId") Long fareClassId,
+            @Param("effectiveFrom") LocalDateTime effectiveFrom,
+            @Param("effectiveTo") LocalDateTime effectiveTo,
+            @Param("excludeId") Long excludeId,
+            Pageable pageable);
+
     @EntityGraph(attributePaths = {"fareClass", "fareClass.airline"})
     @Query("""
             SELECT ff FROM FlightFare ff

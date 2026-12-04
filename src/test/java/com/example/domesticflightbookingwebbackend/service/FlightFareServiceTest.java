@@ -98,6 +98,7 @@ class FlightFareServiceTest {
         when(flightRepository.findById(55L)).thenReturn(Optional.of(flight));
         when(fareClassRepository.findById(2L)).thenReturn(Optional.of(fc));
         when(flightFareRepository.existsOverlappingFare(any(), any(), any(), any(), any())).thenReturn(true);
+        when(flightFareRepository.countOverlappingFares(any(), any(), any(), any(), any())).thenReturn(3L);
 
         FlightFareRequest req = new FlightFareRequest(
                 55L, 2L,
@@ -109,7 +110,8 @@ class FlightFareServiceTest {
 
         assertThatThrownBy(() -> service.create(req))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("chồng lấn");
+                .hasMessageContaining("chồng lấn")
+                .hasMessageContaining("3 dòng giá");
     }
 
     @Test
@@ -260,6 +262,49 @@ class FlightFareServiceTest {
                 LocalDateTime.of(2026, 12, 15, 0, 0))))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("chồng lấn");
+    }
+
+    @Test
+    void list_validToTruocValidFrom_nemBusinessException() {
+        var query = new com.example.domesticflightbookingwebbackend.common.ListQuery();
+        assertThatThrownBy(() -> service.list(
+                query, null, null,
+                java.time.LocalDate.of(2026, 12, 15),
+                java.time.LocalDate.of(2026, 12, 1)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Ngày kết thúc");
+    }
+
+    @Test
+    void listOverlaps_traDanhSachPhanTrangCacDongBiTrung() {
+        Flight flight = flight(55L, "VN165", 1L, "VN");
+        FareClass fc = fareClass(2L, "VN_ECON_SAVER", SeatClass.ECONOMY, 1L, "VN");
+        FlightFare f1 = new FlightFare();
+        f1.setId(201L);
+        f1.setFlight(flight);
+        f1.setFareClass(fc);
+        f1.setBaseFare(new BigDecimal("1000000"));
+        f1.setTaxFee(new BigDecimal("160000"));
+        f1.setCurrency("VND");
+        f1.setEffectiveFrom(LocalDateTime.of(2026, 12, 1, 0, 0));
+        f1.setEffectiveTo(LocalDateTime.of(2026, 12, 10, 0, 0));
+
+        when(flightFareRepository.findOverlappingFares(any(), any(), any(), any(), any(), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(f1)));
+
+        var query = new com.example.domesticflightbookingwebbackend.common.ListQuery();
+        query.setPage(1);
+        query.setSize(10);
+        var page = service.listOverlaps(
+                55L, 2L,
+                LocalDateTime.of(2026, 12, 5, 0, 0),
+                LocalDateTime.of(2026, 12, 15, 0, 0),
+                null,
+                query);
+
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().get(0).id()).isEqualTo(201L);
+        assertThat(page.pagination().totalItems()).isEqualTo(1L);
     }
 
     private Flight flight(Long id, String number, Long airlineId, String airlineCode) {

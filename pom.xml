@@ -84,6 +84,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
+        <!-- WebSocket + STOMP cho Chat Realtime hỗ trợ khách hàng -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
         <!-- Redis: blacklist access token + whitelist refresh token + cache permission -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

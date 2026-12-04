@@ -320,11 +320,11 @@ Khi khách hàng (`CUSTOMER`) tạo và hoàn thiện đơn đặt vé (`booking
 | :--- | :--- |
 | **UC ID** | `NOTI-01` |
 | **UC Name** | Generate & Send Notification |
-| **Description** | Hệ thống tự động khởi tạo thông báo In-app lưu vào bảng `notifications` (có khóa chống trùng `dedupe_key`) và gửi Email cho người dùng khi xảy ra 1 trong 9 sự kiện nghiệp vụ quan trọng, đồng thời tự động xóa cứng thông báo cũ quá 90 ngày. |
+| **Description** | Hệ thống tự động khởi tạo thông báo In-app lưu vào bảng `notifications` (có khóa chống trùng `dedupe_key`) và gửi Email cho người dùng khi xảy ra các sự kiện nghiệp vụ quan trọng (chuyến bay, đặt vé, vé điện tử, voucher và **chat hỗ trợ trực tuyến**), đồng thời tự động xóa cứng thông báo cũ quá 90 ngày. |
 | **Actor** | SYSTEM |
-| **Pre-condition** | 1. Phát sinh một trong 9 sự kiện nghiệp vụ: `FLIGHT_SCHEDULE_CHANGED`, `FLIGHT_DELAYED`, `FLIGHT_CANCELLED`, `BOOKING_PAYMENT_EXPIRING`, `BOOKING_CONFIRMED`, `BOOKING_CANCELLED`, `ETICKET_ISSUED`, `VOUCHER_ASSIGNED`, `VOUCHER_EXPIRING`. |
-| **Post-condition** | 1. Bản ghi `notifications` được lưu cho `user_id` nhận thông báo với `is_read = false` mà không bị trùng lặp nhờ cặp khóa duy nhất `(user_id, dedupe_key)`. |
-| **Basic Flow** | 1. Khi dịch vụ nghiệp vụ (`FlightService`, `BookingService`, `PaymentService`, `ETicketService`, `VoucherService`) hoặc tiến trình định kỳ phát hiện sự kiện, dịch vụ gọi `NotificationService.notify(...)` kèm `user_id`, `type`, `title`, `body`, `link_url` và `dedupe_key`.<br>2. Hệ thống kiểm tra cặp `(user_id, dedupe_key)` chưa tồn tại trong bảng `notifications`.<br>3. Hệ thống lưu bản ghi thông báo mới với `is_read = false`, `created_at = now()`.<br>4. Đối với các sự kiện giao dịch trọng yếu (xác nhận đặt vé, phát hành vé điện tử, khôi phục mật khẩu), hệ thống đồng thời gửi Email qua `MailService`. |
+| **Pre-condition** | 1. Phát sinh một trong các sự kiện nghiệp vụ:<br>   - **Nhóm Chuyến bay / Đặt vé / Voucher (In-app & Email):** `FLIGHT_SCHEDULE_CHANGED`, `FLIGHT_DELAYED`, `FLIGHT_CANCELLED`, `BOOKING_PAYMENT_EXPIRING`, `BOOKING_EXPIRED`, `BOOKING_CONFIRMED`, `BOOKING_CANCELLED`, `ETICKET_ISSUED`, `VOUCHER_ASSIGNED`, `VOUCHER_EXPIRING`.<br>   - **Nhóm Chat Hỗ trợ Trực tuyến (In-app only — `V29`):** `CHAT_MESSAGE` (khách nhắn tin / admin hoặc staff phản hồi), `CHAT_CONVERSATION_ASSIGNED` (admin chuyển tiếp hội thoại cho nhân viên). |
+| **Post-condition** | 1. Bản ghi `notifications` được lưu cho `user_id` nhận thông báo (không tự thông báo cho chính người thao tác) với `is_read = false` và `link_url` điều hướng sâu, không bị trùng lặp nhờ cặp khóa duy nhất `(user_id, dedupe_key)`. |
+| **Basic Flow** | 1. Khi dịch vụ nghiệp vụ (`FlightService`, `BookingService`, `PaymentService`, `ETicketService`, `VoucherService`, `ChatService`) hoặc tiến trình định kỳ phát hiện sự kiện, dịch vụ gọi `NotificationService.notify(...)` kèm `user_id`, `type`, `title`, `body`, `link_url` và `dedupe_key`.<br>2. Hệ thống kiểm tra cặp `(user_id, dedupe_key)` chưa tồn tại trong bảng `notifications`.<br>3. Hệ thống lưu bản ghi thông báo mới với `is_read = false`, `created_at = now()`.<br>4. Đối với các sự kiện giao dịch trọng yếu (xác nhận đặt vé, phát hành vé điện tử, khôi phục mật khẩu), hệ thống đồng thời gửi Email qua `MailService`; các sự kiện chat (`CHAT_MESSAGE`, `CHAT_CONVERSATION_ASSIGNED`) chỉ phát In-app. |
 | **Alternative Flow** | `1a.` Tiến trình dọn dẹp chạy định kỳ hàng ngày tự động xóa cứng (`DELETE`) các bản ghi `notifications` có `created_at` cũ hơn 90 ngày. |
 | **Exceptional Flow** | `2a.` Sự kiện có cùng `(user_id, dedupe_key)` đã được phát trước đó → Hệ thống bỏ qua không tạo bản ghi trùng lặp. |
 | **Priority** | 2 (High) |
@@ -365,6 +365,110 @@ Khi khách hàng (`CUSTOMER`) tạo và hoàn thiện đơn đặt vé (`booking
 
 ---
 
+### 4.4 Nhóm Hỗ trợ Trực tuyến Thời gian thực & Thông báo Chat (`CHAT-01..06`)
+
+#### `CHAT-01` — Open or Resume Customer Support Conversation (Mở / Tái sử dụng Hội thoại Hỗ trợ)
+
+| Hạng mục | Nội dung đặc tả |
+| :--- | :--- |
+| **UC ID** | `CHAT-01` |
+| **UC Name** | Open or Resume Customer Support Conversation |
+| **Description** | Cho phép `CUSTOMER` đã đăng nhập mở Floating Chat Widget để tạo mới cuộc hội thoại hỗ trợ hoặc tải lại cuộc hội thoại đang hoạt động (`WAITING`/`OPEN`), kèm cơ chế tự động phân bổ (Hybrid Auto-Routing) nếu có nhân viên trực tuyến trên Redis. |
+| **Actor** | CUSTOMER (`CHAT_SELF`), SYSTEM |
+| **Pre-condition** | 1. Khách hàng đã đăng nhập với vai trò `CUSTOMER` và có quyền `CHAT_SELF`.<br>2. Kết nối WebSocket STOMP (`/ws`) đã xác thực qua header `Authorization: Bearer <token>` trên khung `CONNECT`. |
+| **Post-condition** | 1. Trả về hội thoại đang hoạt động duy nhất của khách hàng (`uq_chat_conv_one_active_per_customer`).<br>2. Nếu tạo mới và có nhân viên online: hội thoại ở trạng thái `OPEN`, gán `assigned_staff_id` cho nhân viên ít việc nhất, tạo tin nhắn `SYSTEM_NOTICE` và phát sự kiện `CONVERSATION_CREATED` tới `/topic/chat/queue`.<br>3. Nếu không có nhân viên online: hội thoại ở trạng thái `WAITING` trong hàng chờ chung. |
+| **Basic Flow** | 1. Khách hàng nhấn biểu tượng Floating Chat Widget ở góc dưới màn hình.<br>2. Giao diện gọi `POST /api/chat/conversations` (có thể kèm `booking_id` ngữ cảnh).<br>3. Hệ thống kiểm tra xem khách hàng đã có hội thoại `WAITING`/`OPEN` hay chưa; nếu chưa, đọc tập nhân viên trực tuyến từ Redis (`chat:online:staff`).<br>4. Nếu có nhân viên trực tuyến, chọn nhân viên có số hội thoại `OPEN` ít nhất (Least-Busy) để tự động gán (`OPEN`); ngược lại đặt trạng thái `WAITING`.<br>5. Hệ thống tải lịch sử tin nhắn (`GET /api/chat/conversations/{id}/messages`), subscribe kênh `/topic/chat/conversations/{id}` và tự động cuộn xuống tin nhắn mới nhất. |
+| **Alternative Flow** | `3a.` Khách hàng đã có sẵn hội thoại `WAITING`/`OPEN` → Hệ thống trả về ngay hội thoại hiện tại (không tạo trùng theo `BR-CHAT-01`).<br>`5a.` Sau khi mất mạng và WebSocket tự kết nối lại, giao diện gọi `GET /api/chat/conversations/{id}/messages?after_id=...` để đồng bộ tin nhắn bị lỡ. |
+| **Exceptional Flow** | `2a.` `booking_id` đính kèm không thuộc sở hữu của khách hàng → Hệ thống từ chối để chống IDOR (`1003`/`1004`). |
+| **Priority** | 2 (High) |
+
+---
+
+#### `CHAT-02` — Send Realtime Chat Message, Reply Quote, Image & Booking Card (Gửi Tin nhắn Realtime)
+
+| Hạng mục | Nội dung đặc tả |
+| :--- | :--- |
+| **UC ID** | `CHAT-02` |
+| **UC Name** | Send Realtime Chat Message, Reply Quote, Image & Booking Card |
+| **Description** | Cho phép `CUSTOMER`, `STAFF` hoặc `ADMIN` gửi và nhận tin nhắn thời gian thực qua WebSocket STOMP (`/app/chat.send`) hoặc REST fallback (`POST /api/chat/conversations/{id}/messages`), hỗ trợ văn bản (chống XSS bằng `jsoup`), trích dẫn phản hồi (`reply_to_message_id`), ảnh đính kèm Cloudinary (`POST /api/chat/attachments`) và thẻ đơn đặt vé (`BOOKING_CARD`), kèm trạng thái đang nhập (`TYPING`) và đã đọc (`READ_RECEIPT`). |
+| **Actor** | CUSTOMER (`CHAT_SELF`) / STAFF / ADMIN (`CHAT_SUPPORT_REPLY`) |
+| **Pre-condition** | 1. Hội thoại đang ở trạng thái `WAITING` hoặc `OPEN` (chưa `CLOSED`).<br>2. Người gửi có quyền gửi vào hội thoại (Customer là chủ hội thoại; Staff là người đang được gán `assigned_staff_id`; Admin có quyền hỗ trợ). |
+| **Post-condition** | 1. Bản ghi `chat_messages` được lưu DB (nội dung văn bản đã strip HTML), `chat_conversations` cập nhật `last_message_preview`, `last_message_at` và tăng `unread_*_count` của phía đối diện.<br>2. Sự kiện `MESSAGE_NEW` được phát tức thời tới `/topic/chat/conversations/{id}` và `/topic/chat/queue`.<br>3. Hệ thống phát thông báo In-app (`CHAT_MESSAGE`) tới phía nhận (theo `CHAT-06`). |
+| **Basic Flow** | 1. Người dùng nhập nội dung vào ô soạn thảo (có thể chọn trích dẫn 1 tin nhắn trước đó, đính kèm ảnh qua `POST /api/chat/attachments` hoặc chọn `BOOKING_CARD`) và nhấn `Enter` (hoặc nút Gửi).<br>2. Giao diện lập tức xóa trắng ô nhập (`preventDefault()` trên `Enter`, hỗ trợ `Shift+Enter` xuống dòng, an toàn IME) và gửi frame STOMP `/app/chat.send`.<br>3. Backend xác thực quyền sở hữu/phụ trách, kiểm tra `reply_to_message_id` (nếu có) thuộc cùng hội thoại và chưa bị xóa, làm sạch nội dung bằng `jsoup`.<br>4. Backend lưu tin nhắn vào `chat_messages`, cập nhật metadata của `chat_conversations`, broadcast `MESSAGE_NEW` và kích hoạt tạo thông báo In-app `CHAT_MESSAGE`.<br>5. Cả hai phía nhận tin nhắn realtime và tự động cuộn khung chat xuống cuối. |
+| **Alternative Flow** | `1a.` Khi người dùng đang gõ, giao diện gửi `/app/chat.typing` để phía đối diện hiển thị trạng thái *"đang nhập..."*.<br>`5a.` Khi người nhận mở/xem hội thoại, giao diện gửi `/app/chat.read` (hoặc `POST /api/chat/conversations/{id}/read`) để reset bộ đếm chưa đọc và phát `READ_RECEIPT`. |
+| **Exceptional Flow** | `3a.` `STAFF B` cố gửi tin vào hội thoại `OPEN` đang do `STAFF A` phụ trách → Hệ thống chặn gửi tin chéo (`1003 ACCESS_DENIED`).<br>`3b.` Hội thoại đã ở trạng thái `CLOSED` hoặc `reply_to_message_id` không thuộc cùng hội thoại → Hệ thống trả lỗi `1006 (BUSINESS_RULE_VIOLATION)`. |
+| **Priority** | 2 (High) |
+
+---
+
+#### `CHAT-03` — Claim Waiting Conversation from Support Queue (Tiếp nhận Hội thoại Chống Tranh chấp)
+
+| Hạng mục | Nội dung đặc tả |
+| :--- | :--- |
+| **UC ID** | `CHAT-03` |
+| **UC Name** | Claim Waiting Conversation from Support Queue |
+| **Description** | Cho phép `STAFF` hoặc `ADMIN` bấm **Tiếp nhận** một cuộc hội thoại đang ở hàng chờ chung (`WAITING`) trong màn hình **Support Chat Inbox** với cơ chế cập nhật SQL nguyên tử chống tranh chấp khi nhiều nhân viên bấm cùng lúc. |
+| **Actor** | STAFF / ADMIN (`CHAT_SUPPORT_REPLY`) |
+| **Pre-condition** | 1. Nhân viên đã đăng nhập, có quyền `CHAT_SUPPORT_REPLY` và đang xem tab `WAITING` tại `/admin/support-chat`.<br>2. Hội thoại đang ở trạng thái `WAITING` và `assigned_staff_id IS NULL`. |
+| **Post-condition** | 1. Hội thoại chuyển sang `OPEN`, `assigned_staff_id = currentStaffId`, `assigned_at = now()`, `version = version + 1`.<br>2. Sự kiện `CONVERSATION_ASSIGNED` được broadcast tới `/topic/chat/queue` để gỡ hội thoại khỏi hàng chờ của các nhân viên khác ngay lập tức. |
+| **Basic Flow** | 1. Nhân viên chọn một hội thoại ở tab **Chờ tiếp nhận (`WAITING`)** và bấm nút **Tiếp nhận** (`POST /api/chat/conversations/{id}/assign`).<br>2. Backend thực thi câu lệnh Atomic Conditional SQL Update (`WHERE id = :id AND status = 'WAITING' AND assigned_staff_id IS NULL AND is_deleted = false`).<br>3. Nếu `updatedRows = 1`, hệ thống tạo tin nhắn `SYSTEM_NOTICE`, broadcast `CONVERSATION_ASSIGNED` tới `/topic/chat/queue` và mở khóa khung soạn thảo cho nhân viên vừa tiếp nhận. |
+| **Alternative Flow** | Không có. |
+| **Exceptional Flow** | `3a.` Nhân viên khác đã tiếp nhận trước đó (`updatedRows = 0`) → Backend trả lỗi `409 Conflict` (`CONVERSATION_ALREADY_ASSIGNED` / mã `1005` hoặc `1006`) kèm thông báo hội thoại đã có người phụ trách. |
+| **Priority** | 2 (High) |
+
+---
+
+#### `CHAT-04` — Release or Close Support Conversation (Trả về Hàng chờ / Đóng Hội thoại)
+
+| Hạng mục | Nội dung đặc tả |
+| :--- | :--- |
+| **UC ID** | `CHAT-04` |
+| **UC Name** | Release or Close Support Conversation |
+| **Description** | Cho phép nhân viên đang phụ trách (hoặc `ADMIN`) trả hội thoại đang mở về lại hàng chờ chung (`POST /api/chat/conversations/{id}/release`) khi chưa thể tiếp tục xử lý, hoặc đóng hội thoại (`POST /api/chat/conversations/{id}/close`) khi đã giải quyết xong yêu cầu của khách hàng. |
+| **Actor** | STAFF / ADMIN (`CHAT_SUPPORT_REPLY`) |
+| **Pre-condition** | 1. Hội thoại đang ở trạng thái `OPEN` (đối với `release`) hoặc `WAITING`/`OPEN` (đối với `close`).<br>2. Người thao tác là nhân viên đang phụ trách hội thoại hoặc `ADMIN` có quyền `CHAT_SUPPORT_REASSIGN`. |
+| **Post-condition** | 1. Với `release`: `status = 'WAITING'`, `assigned_staff_id = NULL`, tạo `SYSTEM_NOTICE` và phát `CONVERSATION_RELEASED` tới `/topic/chat/queue`.<br>2. Với `close`: `status = 'CLOSED'`, `closed_at = now()`, `closed_by = currentUserId`, tạo `SYSTEM_NOTICE` và phát `CONVERSATION_CLOSED` tới `/topic/chat/queue`. |
+| **Basic Flow** | 1. Trong màn hình **Support Chat Inbox**, nhân viên bấm **Trả về hàng chờ** hoặc **Đóng hội thoại** và xác nhận.<br>2. Backend kiểm tra quyền phụ trách và trạng thái hiện tại của hội thoại.<br>3. Backend cập nhật trạng thái trong giao dịch `@Transactional`, lưu `SYSTEM_NOTICE` và broadcast sự kiện realtime tương ứng để cập nhật giao diện khách hàng và hộp thư hỗ trợ. |
+| **Alternative Flow** | `3a.` Sau khi hội thoại đóng (`CLOSED`), nếu khách hàng cần hỗ trợ tiếp ở lần sau sẽ mở một hội thoại mới (`CHAT-01`). |
+| **Exceptional Flow** | `2a.` `STAFF` không phải người đang phụ trách cố thao tác `release`/`close` → Hệ thống từ chối (`1003 ACCESS_DENIED`). |
+| **Priority** | 2 (High) |
+
+---
+
+#### `CHAT-05` — Forward / Reassign Conversation to Staff (Admin Chuyển tiếp Hội thoại cho Nhân viên)
+
+| Hạng mục | Nội dung đặc tả |
+| :--- | :--- |
+| **UC ID** | `CHAT-05` |
+| **UC Name** | Forward / Reassign Conversation to Staff |
+| **Description** | Cho phép `ADMIN` xem danh sách nhân viên hỗ trợ đang hoạt động kèm trạng thái trực tuyến và số hội thoại đang mở (`GET /api/chat/agents`), sau đó chuyển tiếp/chuyển giao hội thoại (`WAITING` hoặc `OPEN`) cho một nhân viên cụ thể (`POST /api/chat/conversations/{id}/reassign`) và tự động phát thông báo In-app `CHAT_CONVERSATION_ASSIGNED` cho nhân viên đích. |
+| **Actor** | ADMIN (`CHAT_SUPPORT_REASSIGN`), STAFF (người nhận), SYSTEM |
+| **Pre-condition** | 1. Người thao tác có vai trò `ADMIN` và quyền `CHAT_SUPPORT_REASSIGN`.<br>2. Hội thoại chưa bị đóng (`status != CLOSED`).<br>3. Tài khoản `target_staff_id` tồn tại, đang hoạt động (`is_active = true`) và thuộc vai trò hỗ trợ (`STAFF`/`ADMIN`). |
+| **Post-condition** | 1. Hội thoại cập nhật `assigned_staff_id = target_staff_id`, `status = 'OPEN'`, `assigned_at = now()`.<br>2. Tin nhắn hệ thống `SYSTEM_NOTICE` được ghi nhận trong hội thoại; sự kiện `CONVERSATION_ASSIGNED` được broadcast tới `/topic/chat/queue`.<br>3. Nhân viên đích nhận được thông báo In-app loại `CHAT_CONVERSATION_ASSIGNED` kèm `link_url = /admin/support-chat?conversationId={id}`. |
+| **Basic Flow** | 1. `ADMIN` mở hội thoại tại **Support Chat Inbox** và bấm nút **Chuyển giao / Chuyển tiếp**.<br>2. Giao diện gọi `GET /api/chat/agents` hiển thị danh sách nhân viên kèm chấm trạng thái Online và số hội thoại `OPEN` hiện tại.<br>3. `ADMIN` chọn nhân viên đích (`target_staff_id`) và xác nhận (`POST /api/chat/conversations/{id}/reassign`).<br>4. Backend cập nhật `assigned_staff_id`, lưu `SYSTEM_NOTICE` (lấy `noticeMessageId`), broadcast `CONVERSATION_ASSIGNED` tới `/topic/chat/queue`.<br>5. Nếu `target_staff_id != adminId`, Backend gọi `NotificationService` tạo thông báo `CHAT_CONVERSATION_ASSIGNED` cho nhân viên đích với `dedupe_key = chat:reassign:{conversationId}:msg:{noticeMessageId}`. |
+| **Alternative Flow** | `5a.` `ADMIN` tự gán hội thoại cho chính mình → Bỏ qua phát thông báo cho chính mình (chống self-notification). |
+| **Exceptional Flow** | `3a.` `STAFF` không có quyền `CHAT_SUPPORT_REASSIGN` gọi API `/reassign` → Trả lỗi `1003 (ACCESS_DENIED)`.<br>`3b.` Tài khoản đích không tồn tại hoặc đã bị khóa → Trả lỗi `1004`/`1006`. |
+| **Priority** | 2 (High) |
+
+---
+
+#### `CHAT-06` — Dispatch & Navigate Chat In-App Notifications (Phát & Điều hướng Thông báo Chat)
+
+| Hạng mục | Nội dung đặc tả |
+| :--- | :--- |
+| **UC ID** | `CHAT-06` |
+| **UC Name** | Dispatch & Navigate Chat In-App Notifications |
+| **Description** | Tự động phát thông báo In-app (không gửi Email) cho 4 luồng sự kiện chat hỗ trợ và cho phép người nhận nhấn vào chuông thông báo (`NotificationBell`) hoặc trang danh sách thông báo để mở thẳng cuộc hội thoại tương ứng. |
+| **Actor** | SYSTEM, CUSTOMER, STAFF, ADMIN |
+| **Pre-condition** | 1. Phát sinh một trong 4 hành động: (a) Khách hàng gửi tin nhắn; (b) `ADMIN` trả lời khách hàng; (c) `STAFF` trả lời khách hàng; (d) `ADMIN` chuyển tiếp hội thoại cho `STAFF`. |
+| **Post-condition** | 1. Bản ghi `notifications` được tạo cho đúng tập người nhận (không tự gửi cho người thao tác), chống trùng theo `dedupe_key`.<br>2. Khi người nhận nhấn vào thông báo, thông báo được đánh dấu đã đọc và giao diện tự động mở đúng cuộc hội thoại theo `link_url`. |
+| **Basic Flow** | 1. **Luồng 1 (Khách hàng gửi tin nhắn):** Backend tạo thông báo `CHAT_MESSAGE` (`title = "Tin nhắn mới từ <customerName>"`, `link_url = "/admin/support-chat?conversationId=<id>"`, `dedupe_key = "chat:msg:<messageId>"`) gửi tới `assignedStaff` + các `ADMIN` đang hoạt động (nếu đã gán) hoặc toàn bộ `STAFF` + `ADMIN` đang hoạt động (nếu hội thoại đang ở hàng chờ `WAITING`), khử trùng người nhận.<br>2. **Luồng 2 (`ADMIN` trả lời):** Backend tạo thông báo `CHAT_MESSAGE` (`title = "Quản trị viên <adminName> đã trả lời tin nhắn"`, `link_url = "/?openChat=1&conversationId=<id>"`, `dedupe_key = "chat:msg:<messageId>"`) gửi tới `CUSTOMER`.<br>3. **Luồng 3 (`STAFF` trả lời):** Backend tạo thông báo `CHAT_MESSAGE` (`title = "Nhân viên hỗ trợ <staffName> đã trả lời tin nhắn"`, `link_url = "/?openChat=1&conversationId=<id>"`, `dedupe_key = "chat:msg:<messageId>"`) gửi tới `CUSTOMER`.<br>4. **Luồng 4 (`ADMIN` chuyển tiếp cho `STAFF`):** Backend tạo thông báo `CHAT_CONVERSATION_ASSIGNED` (`title = "Bạn được chuyển tiếp cuộc hội thoại hỗ trợ"`, `body = "<adminName> đã chuyển tiếp hội thoại của khách hàng <customerName> cho bạn."`, `link_url = "/admin/support-chat?conversationId=<id>"`, `dedupe_key = "chat:reassign:<conversationId>:msg:<noticeMessageId>"`) gửi tới `targetStaff`.<br>5. Trên Frontend, chuông thông báo (`NotificationBell`) cập nhật số chưa đọc; khi người nhận nhấn vào thông báo, hệ thống đánh dấu đã đọc và tự động điều hướng mở Floating Chat Widget (với `CUSTOMER`) hoặc chọn đúng `conversationId` trong Support Chat Inbox (với `STAFF`/`ADMIN`). |
+| **Alternative Flow** | `5a.` Người nhận xem và nhấn vào thông báo từ trang danh sách thông báo đầy đủ (`/notifications` hoặc `/admin/notifications`) cũng thực hiện đánh dấu đã đọc và điều hướng tương tự. |
+| **Exceptional Flow** | `1a.` Người nhận trùng với người gửi (self-notification) hoặc bản ghi `(user_id, dedupe_key)` đã tồn tại → Hệ thống tự động bỏ qua không tạo bản ghi trùng lặp. |
+| **Priority** | 2 (High) |
+
+---
+
 ## 5. Tổng hợp Quy tắc Nghiệp vụ Phase 3 (Business Rules)
 
 | Mã quy tắc | Nội dung quy tắc |
@@ -378,3 +482,7 @@ Khi khách hàng (`CUSTOMER`) tạo và hoàn thiện đơn đặt vé (`booking
 | `BR-CANCEL-01` | Hủy Booking (`Cancel Booking`) chỉ chuyển trạng thái đơn sang `CANCELLED` và giải phóng ghế/vé điện tử; hệ thống không có ví tiền hoàn và không tự động hoàn tiền trực tuyến (khách hàng liên hệ đại lý theo chính sách `FareRule` đã chụp). |
 | `BR-NOTI-01` | Thông báo In-app được kiểm tra định kỳ mỗi 60 giây (Polling), chống phát trùng bằng khóa `(user_id, dedupe_key)` và tự động xóa cứng sau 90 ngày. |
 | `BR-DASH-01` | Phân tách nghiêm ngặt quyền xem thống kê: `STAFF` chỉ xem `Operational Dashboard` (không có số liệu doanh thu); chỉ `ADMIN` mới được xem `Overview & Revenue Dashboard`. |
+| `BR-CHAT-01` | Mỗi `CUSTOMER` chỉ có tối đa 01 hội thoại đang hoạt động (`WAITING` hoặc `OPEN`) tại một thời điểm (`uq_chat_conv_one_active_per_customer`). |
+| `BR-CHAT-02` | Tạo hội thoại mới áp dụng Hybrid Auto-Routing theo `chat:online:staff` trên Redis (Least-Busy); tiếp nhận từ hàng chờ `WAITING` dùng Atomic Conditional SQL Update chống tranh chấp (`409 Conflict` nếu đã có người nhận). |
+| `BR-CHAT-03` | Chống gửi tin chéo khi hội thoại `OPEN` đã gán cho nhân viên khác; chỉ `ADMIN` (`CHAT_SUPPORT_REASSIGN`) được chuyển tiếp hội thoại cho `STAFF`/`ADMIN` khác; tin nhắn văn bản bắt buộc làm sạch HTML bằng `jsoup`. |
+| `BR-CHAT-04` | 4 luồng thông báo In-app cho Chat (`CHAT_MESSAGE`, `CHAT_CONVERSATION_ASSIGNED`) không tự thông báo cho chính người gửi, chống trùng bằng `dedupe_key` và điều hướng sâu tới đúng hội thoại khi nhấn. |

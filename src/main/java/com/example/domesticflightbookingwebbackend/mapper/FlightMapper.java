@@ -74,6 +74,16 @@ public class FlightMapper {
             long availableSeats,
             List<PricedFareResponse> fares,
             List<FlightDetailResponse.FlightPassengerItem> passengers) {
+        return toDetailResponse(flight, totalSeats, availableSeats, fares, passengers, List.of());
+    }
+
+    public FlightDetailResponse toDetailResponse(
+            Flight flight,
+            long totalSeats,
+            long availableSeats,
+            List<PricedFareResponse> fares,
+            List<FlightDetailResponse.FlightPassengerItem> passengers,
+            List<FlightResponse> supplementaryFlights) {
         Flight parent = flight.getParentFlight();
         return new FlightDetailResponse(
                 flight.getId(),
@@ -94,6 +104,7 @@ public class FlightMapper {
                 availableSeats,
                 fares,
                 passengers == null ? List.of() : passengers,
+                supplementaryFlights == null ? List.of() : supplementaryFlights,
                 flight.getCreatedAt(),
                 flight.getUpdatedAt()
         );

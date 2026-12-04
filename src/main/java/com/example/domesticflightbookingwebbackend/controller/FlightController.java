@@ -6,6 +6,7 @@ import com.example.domesticflightbookingwebbackend.common.PageData;
 import com.example.domesticflightbookingwebbackend.dto.request.flight.FlightRequest;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightDetailResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightResponse;
+import com.example.domesticflightbookingwebbackend.dto.response.flight.RouteDurationResponse;
 import com.example.domesticflightbookingwebbackend.service.FlightService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -46,13 +47,23 @@ public class FlightController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate departureDate,
             @RequestParam(name = "operation_status", required = false) String operationStatus,
             @RequestParam(name = "sales_status", required = false) String salesStatus,
-            @RequestParam(name = "status", required = false) String status) {
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "seat_filter", required = false) String seatFilter) {
         String effectiveOpStatus = (operationStatus != null && !operationStatus.isBlank())
                 ? operationStatus
                 : status;
         return ApiResponse.success(flightService.list(
                 query, airlineId, departureAirportId, arrivalAirportId,
-                departureDate, effectiveOpStatus, salesStatus));
+                departureDate, effectiveOpStatus, salesStatus, seatFilter));
+    }
+
+    /** Thời gian bay dự kiến theo chặng — form tạo/sửa chuyến dùng để cảnh báo giờ đến bất thường. */
+    @GetMapping("/route-duration")
+    @PreAuthorize("hasAuthority('FLIGHT_READ')")
+    public ApiResponse<RouteDurationResponse> routeDuration(
+            @RequestParam(name = "departure_airport_id") Long departureAirportId,
+            @RequestParam(name = "arrival_airport_id") Long arrivalAirportId) {
+        return ApiResponse.success(flightService.getRouteDuration(departureAirportId, arrivalAirportId));
     }
 
     @GetMapping("/{id}")

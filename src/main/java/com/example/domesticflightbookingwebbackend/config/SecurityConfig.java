@@ -69,6 +69,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/logout", "/api/auth/change-password").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
 
+                        // WebSocket Handshake: mở qua tầng HTTP (có kiểm soát CORS); xác thực Slim JWT
+                        // + Redis blacklist + RBAC được kiểm tra bắt buộc tại STOMP CONNECT frame.
+                        .requestMatchers("/ws", "/ws/**").permitAll()
+
                         // Vùng quản trị + self-service: phải đăng nhập
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
