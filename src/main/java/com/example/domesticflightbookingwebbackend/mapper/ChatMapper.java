@@ -3,6 +3,7 @@ package com.example.domesticflightbookingwebbackend.mapper;
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatBookingSummaryResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatConversationResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatMessageResponse;
+import com.example.domesticflightbookingwebbackend.dto.response.chat.ChatReplyPreviewResponse;
 import com.example.domesticflightbookingwebbackend.entity.Booking;
 import com.example.domesticflightbookingwebbackend.entity.ChatConversation;
 import com.example.domesticflightbookingwebbackend.entity.ChatMessage;
@@ -33,6 +34,13 @@ public interface ChatMapper {
     @Mapping(target = "senderRole", expression = "java(message.getSenderRole() != null ? message.getSenderRole().name() : null)")
     @Mapping(target = "messageType", expression = "java(message.getMessageType() != null ? message.getMessageType().name() : null)")
     @Mapping(target = "booking", source = "message.booking")
+    @Mapping(target = "replyTo", source = "message.replyToMessage")
     @Mapping(target = "clientTempId", source = "clientTempId")
     ChatMessageResponse toMessageResponse(ChatMessage message, String clientTempId);
+
+    @Mapping(target = "id", source = "message.id")
+    @Mapping(target = "senderName", expression = "java(message.getSender() != null ? message.getSender().getFullName() : \"Hệ thống\")")
+    @Mapping(target = "senderRole", expression = "java(message.getSenderRole() != null ? message.getSenderRole().name() : null)")
+    @Mapping(target = "messageType", expression = "java(message.getMessageType() != null ? message.getMessageType().name() : null)")
+    ChatReplyPreviewResponse toReplyPreview(ChatMessage message);
 }

@@ -18,6 +18,7 @@ import com.example.domesticflightbookingwebbackend.entity.ChatConversationStatus
 import com.example.domesticflightbookingwebbackend.entity.ChatMessage;
 import com.example.domesticflightbookingwebbackend.entity.ChatMessageType;
 import com.example.domesticflightbookingwebbackend.entity.ChatSenderRole;
+import com.example.domesticflightbookingwebbackend.entity.NotificationType;
 import com.example.domesticflightbookingwebbackend.entity.User;
 import com.example.domesticflightbookingwebbackend.exception.AppException;
 import com.example.domesticflightbookingwebbackend.exception.ErrorCode;
@@ -44,6 +45,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -78,6 +80,7 @@ public class ChatService {
     private final ChatMapper chatMapper;
     private final ChatPresenceService chatPresenceService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final NotificationService notificationService;
 
     /**
      * Khách hàng lấy hội thoại đang mở (WAITING/OPEN) hoặc tạo mới với Hybrid Auto-Routing.
@@ -398,6 +401,17 @@ public class ChatService {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Không thể gửi loại tin nhắn hệ thống");
         }
 
+        ChatMessage replyToMessage = null;
+        if (request.replyToMessageId() != null) {
+            replyToMessage = messageRepository
+                    .findByIdAndConversationIdAndIsDeletedFalse(request.replyToMessageId(), conversation.getId())
+                    .orElseThrow(() -> new AppException(
+                            ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy tin nhắn cần trả lời trong hội thoại này"));
+            if (replyToMessage.getMessageType() == ChatMessageType.SYSTEM_NOTICE) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Không thể trả lời thông báo hệ thống");
+            }
+        }
+
         String cleanContent = sanitizePlainText(request.content());
         String attachmentUrl = request.attachmentUrl() != null ? request.attachmentUrl().trim() : null;
         Booking attachedBooking = null;
@@ -436,11 +450,13 @@ public class ChatService {
         message.setMessageType(type);
         message.setContent(cleanContent);
         message.setAttachmentUrl(attachmentUrl);
+        message.setReplyToMessage(replyToMessage);
         message.setBooking(attachedBooking);
         message.setCreatedAt(now);
         message = messageRepository.save(message);
 
-        conversation.setLastMessagePreview(buildPreview(type, cleanContent));
+        String preview = buildPreview(type, cleanContent);
+        conversation.setLastMessagePreview(preview);
         conversation.setLastMessageAt(now);
         conversation.setUpdatedAt(now);
         if (asCustomer) {
@@ -449,6 +465,12 @@ public class ChatService {
             conversation.setUnreadCustomerCount(conversation.getUnreadCustomerCount() + 1);
         }
         conversation = conversationRepository.save(conversation);
+
+        if (asCustomer) {
+            notifyOnCustomerMessage(conversation, sender, message, preview);
+        } else {
+            notifyOnSupportReply(conversation, sender, senderRole, message, preview);
+        }
 
         ChatConversationResponse convResp = chatMapper.toConversationResponse(conversation);
         ChatMessageResponse msgResp = chatMapper.toMessageResponse(message, request.clientTempId());
@@ -559,6 +581,8 @@ public class ChatService {
                 conversation,
                 "Quản trị viên " + admin.getFullName() + " đã chuyển giao hội thoại cho nhân viên "
                         + targetStaff.getFullName() + ".");
+
+        notifyOnConversationReassigned(conversation, admin, targetStaff, notice);
 
         ChatConversationResponse convResp = chatMapper.toConversationResponse(conversation);
         ChatMessageResponse msgResp = chatMapper.toMessageResponse(notice, null);
@@ -719,6 +743,88 @@ public class ChatService {
             return "";
         }
         return Jsoup.clean(raw, Safelist.none()).trim();
+    }
+
+    private void notifyOnCustomerMessage(
+            ChatConversation conversation, User customer, ChatMessage message, String preview) {
+        Set<Long> recipientIds = new LinkedHashSet<>();
+        if (conversation.getAssignedStaff() != null && conversation.getAssignedStaff().getId() != null) {
+            recipientIds.add(conversation.getAssignedStaff().getId());
+            List<User> admins = userRepository.findByRoleNameInAndIsActiveTrueAndIsDeletedFalse(List.of("ADMIN"));
+            for (User admin : admins) {
+                if (admin.getId() != null) {
+                    recipientIds.add(admin.getId());
+                }
+            }
+        } else {
+            List<User> supportUsers = userRepository.findByRoleNameInAndIsActiveTrueAndIsDeletedFalse(
+                    List.of("STAFF", "ADMIN"));
+            for (User support : supportUsers) {
+                if (support.getId() != null) {
+                    recipientIds.add(support.getId());
+                }
+            }
+        }
+        recipientIds.remove(customer.getId());
+
+        String title = "Tin nhắn mới từ " + customer.getFullName();
+        String linkUrl = "/admin/support-chat?conversationId=" + conversation.getId();
+        String dedupeKey = "chat:msg:" + message.getId();
+
+        for (Long recipientId : recipientIds) {
+            notificationService.notify(
+                    recipientId,
+                    NotificationType.CHAT_MESSAGE,
+                    title,
+                    preview,
+                    linkUrl,
+                    dedupeKey);
+        }
+    }
+
+    private void notifyOnSupportReply(
+            ChatConversation conversation, User sender, ChatSenderRole senderRole, ChatMessage message, String preview) {
+        User customer = conversation.getCustomer();
+        if (customer == null || customer.getId() == null || customer.getId().equals(sender.getId())) {
+            return;
+        }
+
+        String title = senderRole == ChatSenderRole.ADMIN
+                ? "Quản trị viên " + sender.getFullName() + " đã trả lời tin nhắn"
+                : "Nhân viên hỗ trợ " + sender.getFullName() + " đã trả lời tin nhắn";
+        String linkUrl = "/?openChat=1&conversationId=" + conversation.getId();
+        String dedupeKey = "chat:msg:" + message.getId();
+
+        notificationService.notify(
+                customer.getId(),
+                NotificationType.CHAT_MESSAGE,
+                title,
+                preview,
+                linkUrl,
+                dedupeKey);
+    }
+
+    private void notifyOnConversationReassigned(
+            ChatConversation conversation, User admin, User targetStaff, ChatMessage notice) {
+        if (targetStaff == null || targetStaff.getId() == null || targetStaff.getId().equals(admin.getId())) {
+            return;
+        }
+
+        String customerName = conversation.getCustomer() != null
+                ? conversation.getCustomer().getFullName()
+                : "khách hàng";
+        String title = "Bạn được chuyển tiếp cuộc hội thoại hỗ trợ";
+        String body = admin.getFullName() + " đã chuyển tiếp hội thoại của khách hàng " + customerName + " cho bạn.";
+        String linkUrl = "/admin/support-chat?conversationId=" + conversation.getId();
+        String dedupeKey = "chat:reassign:" + conversation.getId() + ":msg:" + notice.getId();
+
+        notificationService.notify(
+                targetStaff.getId(),
+                NotificationType.CHAT_CONVERSATION_ASSIGNED,
+                title,
+                body,
+                linkUrl,
+                dedupeKey);
     }
 
     private String buildPreview(ChatMessageType type, String cleanContent) {

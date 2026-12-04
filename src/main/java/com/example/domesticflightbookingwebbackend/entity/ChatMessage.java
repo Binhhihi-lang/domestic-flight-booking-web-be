@@ -43,6 +43,10 @@ public class ChatMessage {
     @JoinColumn(name = "booking_id")
     private Booking booking;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reply_to_message_id")
+    private ChatMessage replyToMessage;
+
     @Column(name = "is_read", nullable = false)
     private Boolean isRead = false;
 

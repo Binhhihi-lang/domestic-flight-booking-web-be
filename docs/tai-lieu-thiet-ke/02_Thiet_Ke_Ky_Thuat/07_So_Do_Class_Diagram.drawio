@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="cls_tab1" name="1. Cụm Nền tảng Dùng chung (BaseCrud, ApiResponse, ErrorCode)">
-        <mxGraphModel dx="428" dy="357" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2660" pageHeight="1469" math="0" shadow="0">
+        <mxGraphModel dx="673" dy="682" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2660" pageHeight="1469" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -1916,7 +1916,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="cls_tab4" name="4. Cụm Khuyến mãi (Promotion), Voucher &amp; Tin tức (News)">
-        <mxGraphModel dx="1800" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2790" pageHeight="1895" math="0" shadow="0">
+        <mxGraphModel dx="673" dy="682" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2790" pageHeight="1895" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -2457,7 +2457,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="cls_tab5" name="5. Cụm Chuyến bay (Flight), Hạng vé, Bảng giá &amp; Tồn ghế">
-        <mxGraphModel dx="1800" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2950" pageHeight="1917" math="0" shadow="0">
+        <mxGraphModel dx="404" dy="185" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2950" pageHeight="1917" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -3178,7 +3178,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="cls_tab6" name="6. Cụm Đặt vé (Booking PNR), Tính giá, Hành khách &amp; Giữ ghế 15p">
-        <mxGraphModel dx="1452" dy="726" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2580" pageHeight="1961" math="0" shadow="0">
+        <mxGraphModel dx="475" dy="218" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2580" pageHeight="1961" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -3818,7 +3818,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="cls_tab7" name="7. Cụm Thanh toán (VNPay/payOS), Vé điện tử QR, Thông báo &amp; Dashboard">
-        <mxGraphModel dx="994" dy="497" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2460" pageHeight="1917" math="0" shadow="0">
+        <mxGraphModel dx="1010" dy="1023" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2460" pageHeight="1917" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -4408,12 +4408,12 @@
             </root>
         </mxGraphModel>
     </diagram>
-    <diagram id="cls_tab8" name="8. Bản đồ Liên kết Tổng thể giữa các Domain Entities (34 Bảng)">
-        <mxGraphModel dx="1800" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2530" pageHeight="1127" math="0" shadow="0">
+    <diagram id="cls_tab8" name="8. Bản đồ Liên kết Tổng thể giữa các Domain Entities (36 Bảng)">
+        <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="2530" pageHeight="1240" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
-                <mxCell id="c8_legend" value="&lt;b&gt;TAB 8: BẢN ĐỒ QUAN HỆ TỔNG THỂ GIỮA CÁC DOMAIN ENTITIES (34 BẢNG POSTGRESQL &amp;amp; 4 REDIS HASHES) — CHUẨN KÝ PHÁP UML 2.5 CLASS DIAGRAM (BACKEND LAYER → DATABASE &amp;amp; REDIS ENTITIES)&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Visibility:&lt;/b&gt; &lt;code&gt;&lt;b&gt;-&lt;/b&gt;&lt;/code&gt; Private (Thuộc tính nội bộ / Dependency Injection) &amp;nbsp;|&amp;nbsp; &lt;code&gt;&lt;b&gt;#&lt;/b&gt;&lt;/code&gt; Protected (Phương thức kế thừa BaseCrud / Template Hook) &amp;nbsp;|&amp;nbsp; &lt;code&gt;&lt;b&gt;+&lt;/b&gt;&lt;/code&gt; Public (Phương thức Controller / Nghiệp vụ Service / Truy vấn Repository)&lt;br/&gt;• &lt;b&gt;6 Loại Quan hệ UML 2.5:&lt;/b&gt; &lt;b&gt;1. Generalization (Kế thừa ──▷)&lt;/b&gt;: Tam giác rỗng nét liền &amp;nbsp;|&amp;nbsp; &lt;b&gt;2. Realization (Thực thi - - -▷)&lt;/b&gt;: Tam giác rỗng nét đứt &amp;nbsp;|&amp;nbsp; &lt;b&gt;3. Dependency (Phụ thuộc - - -→)&lt;/b&gt;: Mũi tên hở nét đứt (Kiểm tra dữ liệu Request DTO, Ánh xạ DTO, Truy vấn &amp;amp; lưu CSDL Entity) &amp;nbsp;|&amp;nbsp; &lt;b&gt;4. Association (Liên kết có hướng ───→)&lt;/b&gt;: Mũi tên hở nét liền kèm bội số (&lt;code&gt;1 ───→ 1&lt;/code&gt;, &lt;code&gt;1 ───→ 0..*&lt;/code&gt;) &amp;nbsp;|&amp;nbsp; &lt;b&gt;5. Aggregation (Thuộc về ◇───→)&lt;/b&gt;: Hình thoi rỗng ở Whole &amp;nbsp;|&amp;nbsp; &lt;b&gt;6. Composition (Hợp thành ◆───→)&lt;/b&gt;: Hình thoi đặc ở Whole (Bộ phận phụ thuộc chặt vòng đời)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#475569;strokeWidth=1.5;align=left;verticalAlign=top;spacingLeft=16;spacingTop=10;fontSize=12;" parent="1" vertex="1">
+                <mxCell id="c8_legend" value="&lt;b&gt;TAB 8: BẢN ĐỒ QUAN HỆ TỔNG THỂ GIỮA CÁC DOMAIN ENTITIES (36 BẢNG POSTGRESQL &amp;amp; 4 REDIS HASHES) — CHUẨN KÝ PHÁP UML 2.5 CLASS DIAGRAM (BACKEND LAYER → DATABASE &amp;amp; REDIS ENTITIES)&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Visibility:&lt;/b&gt; &lt;code&gt;&lt;b&gt;-&lt;/b&gt;&lt;/code&gt; Private (Thuộc tính nội bộ / Dependency Injection) &amp;nbsp;|&amp;nbsp; &lt;code&gt;&lt;b&gt;#&lt;/b&gt;&lt;/code&gt; Protected (Phương thức kế thừa BaseCrud / Template Hook) &amp;nbsp;|&amp;nbsp; &lt;code&gt;&lt;b&gt;+&lt;/b&gt;&lt;/code&gt; Public (Phương thức Controller / Nghiệp vụ Service / Truy vấn Repository)&lt;br/&gt;• &lt;b&gt;6 Loại Quan hệ UML 2.5:&lt;/b&gt; &lt;b&gt;1. Generalization (Kế thừa ──▷)&lt;/b&gt;: Tam giác rỗng nét liền &amp;nbsp;|&amp;nbsp; &lt;b&gt;2. Realization (Thực thi - - -▷)&lt;/b&gt;: Tam giác rỗng nét đứt &amp;nbsp;|&amp;nbsp; &lt;b&gt;3. Dependency (Phụ thuộc - - -→)&lt;/b&gt;: Mũi tên hở nét đứt (Kiểm tra dữ liệu Request DTO, Ánh xạ DTO, Truy vấn &amp;amp; lưu CSDL Entity) &amp;nbsp;|&amp;nbsp; &lt;b&gt;4. Association (Liên kết có hướng ───→)&lt;/b&gt;: Mũi tên hở nét liền kèm bội số (&lt;code&gt;1 ───→ 1&lt;/code&gt;, &lt;code&gt;1 ───→ 0..*&lt;/code&gt;) &amp;nbsp;|&amp;nbsp; &lt;b&gt;5. Aggregation (Thuộc về ◇───→)&lt;/b&gt;: Hình thoi rỗng ở Whole &amp;nbsp;|&amp;nbsp; &lt;b&gt;6. Composition (Hợp thành ◆───→)&lt;/b&gt;: Hình thoi đặc ở Whole (Bộ phận phụ thuộc chặt vòng đời)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#475569;strokeWidth=1.5;align=left;verticalAlign=top;spacingLeft=16;spacingTop=10;fontSize=12;" parent="1" vertex="1">
                     <mxGeometry x="60" y="20" width="2350" height="95" as="geometry"/>
                 </mxCell>
                 <mxCell id="c8_iam" value="User / Role / Permission&#10;(Nhóm A · RBAC (4 bảng))" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e3f2fd;strokeColor=#1565c0;fontColor=#0d47a1;strokeWidth=1.5;fontSize=12;html=1;" parent="1" vertex="1">
@@ -4536,7 +4536,7 @@
                 <mxCell id="c8_noti" value="Notification&#10;(Nhóm F · Thông báo In-App (1 bảng))" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e3f2fd;strokeColor=#1565c0;fontColor=#0d47a1;strokeWidth=1.5;fontSize=12;html=1;" parent="1" vertex="1">
                     <mxGeometry x="1960" y="450" width="410" height="140" as="geometry"/>
                 </mxCell>
-                <mxCell id="c8_noti_a0" value="- user: User (@ManyToOne LAZY)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c8_noti" vertex="1">
+                <mxCell id="c8_noti_a0" value="+ Notification (12 loại gồm CHAT_MESSAGE, CHAT_CONVERSATION_ASSIGNED)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c8_noti" vertex="1">
                     <mxGeometry y="44" width="410" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c8_noti_a1" value="- type: NotificationType / dedupeKey: String" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c8_noti" vertex="1">
@@ -4764,6 +4764,406 @@
                             <mxPoint x="2160" y="1002"/>
                         </Array>
                     </mxGeometry>
+                </mxCell>
+                <mxCell id="c8_chat" value="ChatConversation / ChatMessage&#10;(Nhóm G · Hỗ trợ Trực tuyến Realtime (2 bảng — V27, V28))" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ede9fe;strokeColor=#6d28d9;fontColor=#4c1d95;strokeWidth=1.5;fontSize=11.5;html=1;" vertex="1" parent="1">
+                    <mxGeometry x="1300" y="940" width="520" height="148" as="geometry"/>
+                </mxCell>
+                <mxCell id="c8_chat_a0" value="- ChatConversation: customer, assignedStaff, booking, status, version" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" vertex="1" parent="c8_chat">
+                    <mxGeometry y="44" width="520" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="c8_chat_a1" value="- ChatMessage: conversation, sender, senderRole, messageType, replyToMessage" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" vertex="1" parent="c8_chat">
+                    <mxGeometry y="68" width="520" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="c8_chat_a2" value="- Hỗ trợ Hybrid Auto-Routing (chat:online:staff) &amp; Atomic SQL Assign" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" vertex="1" parent="c8_chat">
+                    <mxGeometry y="92" width="520" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="c8_chat_a3" value="- Phát thông báo In-app 4 luồng (CHAT_MESSAGE, CHAT_CONVERSATION_ASSIGNED)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" vertex="1" parent="c8_chat">
+                    <mxGeometry y="116" width="520" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="c8_chat_e1" value="booking_id (0..1)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#6d28d9;strokeWidth=1.6;fontSize=10;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c8_chat" target="c8_bk">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1220" y="1014"/>
+                            <mxPoint x="1220" y="930"/>
+                            <mxPoint x="315" y="930"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="c8_chat_e2" value="phát In-app" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#6d28d9;strokeWidth=1.6;fontSize=10;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c8_chat" target="c8_noti">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1860" y="1014"/>
+                            <mxPoint x="1860" y="520"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="c8_chat_e3" value="chat:online:staff" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#6d28d9;strokeWidth=1.6;fontSize=10;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c8_chat" target="c8_redis">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="2160" y="1014"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram id="cls_tab9" name="9. Cụm Hỗ trợ Trực tuyến Realtime (WebSocket STOMP, Chat &amp; Thông báo)">
+        <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1880" pageHeight="1340" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="c9_legend" value="&lt;b&gt;TAB 9: SƠ ĐỒ LỚP PHÂN HỆ HỖ TRỢ TRỰC TUYẾN THỜI GIAN THỰC &amp;amp; THÔNG BÁO CHAT (UML 2.5 CLASS DIAGRAM)&lt;/b&gt;&lt;br/&gt;• Phân tầng từ trên xuống: &lt;b&gt;WebSocket Config &amp;amp; Interceptor&lt;/b&gt; → &lt;b&gt;REST &amp;amp; STOMP Controllers / Mapper&lt;/b&gt; → &lt;b&gt;Services&lt;/b&gt; → &lt;b&gt;Repositories&lt;/b&gt; → &lt;b&gt;JPA Entities &amp;amp; Enums&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#475569;strokeWidth=1.5;align=left;verticalAlign=top;spacingLeft=16;spacingTop=10;fontSize=11.5;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="20" width="1800" height="68" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_cfg" value="WebSocketConfig&#10;(Configuration — /ws)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fef3c7;strokeColor=#b45309;fontColor=#78350f;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="120" width="440" height="172" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_cfg_a0" value="- authInterceptor: WebSocketAuthChannelInterceptor" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ws_cfg" vertex="1">
+                    <mxGeometry y="44" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_cfg_a1" value="- jsonMapper: JsonMapper" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ws_cfg" vertex="1">
+                    <mxGeometry y="64" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_cfg_a2" value="- allowedOrigins: String" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ws_cfg" vertex="1">
+                    <mxGeometry y="84" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_cfg_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#b45309;" parent="c9_ws_cfg" vertex="1">
+                    <mxGeometry y="104" width="440" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_cfg_m0" value="+ registerStompEndpoints(registry): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ws_cfg" vertex="1">
+                    <mxGeometry y="112" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_cfg_m1" value="+ configureMessageBroker(registry): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ws_cfg" vertex="1">
+                    <mxGeometry y="132" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_cfg_m2" value="+ configureClientInboundChannel(reg): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ws_cfg" vertex="1">
+                    <mxGeometry y="152" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_int" value="WebSocketAuthChannelInterceptor&#10;(ChannelInterceptor — JWT + RBAC)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fef3c7;strokeColor=#b45309;fontColor=#78350f;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="720" y="120" width="460" height="172" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_int_a0" value="- jwtDecoder: CustomJwtDecoder" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ws_int" vertex="1">
+                    <mxGeometry y="44" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_int_a1" value="- jwtConverter: CustomJwtAuthenticationConverter" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ws_int" vertex="1">
+                    <mxGeometry y="64" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_int_a2" value="- conversationRepo: ChatConversationRepository" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ws_int" vertex="1">
+                    <mxGeometry y="84" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_int_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#b45309;" parent="c9_ws_int" vertex="1">
+                    <mxGeometry y="104" width="460" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_int_m0" value="+ preSend(message, channel): Message&lt;?&gt;" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ws_int" vertex="1">
+                    <mxGeometry y="112" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_int_m1" value="- authenticateConnect(accessor): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ws_int" vertex="1">
+                    <mxGeometry y="132" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_int_m2" value="- authorizeSubscribe(accessor, auth): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ws_int" vertex="1">
+                    <mxGeometry y="152" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_rest_ctrl" value="ChatController&#10;(@RestController — /api/chat)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e0f2f1;strokeColor=#00695c;fontColor=#004d40;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="330" width="460" height="192" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_rest_ctrl_a0" value="- chatService: ChatService" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_rest_ctrl" vertex="1">
+                    <mxGeometry y="44" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_rest_ctrl_a1" value="- presenceService: ChatPresenceService" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_rest_ctrl" vertex="1">
+                    <mxGeometry y="64" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_rest_ctrl_a2" value="- imageUploadService: ImageUploadService" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_rest_ctrl" vertex="1">
+                    <mxGeometry y="84" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_rest_ctrl_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#00695c;" parent="c9_rest_ctrl" vertex="1">
+                    <mxGeometry y="104" width="460" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_rest_ctrl_m0" value="+ createOrGetActive(req): ApiResponse&lt;ChatConversationResponse&gt;" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_rest_ctrl" vertex="1">
+                    <mxGeometry y="112" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_rest_ctrl_m1" value="+ listForSupport(tab, kw, q): ApiResponse&lt;PageData&lt;...&gt;&gt;" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_rest_ctrl" vertex="1">
+                    <mxGeometry y="132" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_rest_ctrl_m2" value="+ assign(id) / release(id) / reassign(id, req) / close(id)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_rest_ctrl" vertex="1">
+                    <mxGeometry y="152" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_rest_ctrl_m3" value="+ getUnreadCount() / uploadAttachment(file) / listSupportAgents()" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_rest_ctrl" vertex="1">
+                    <mxGeometry y="172" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_ctrl" value="ChatWebSocketController&#10;(@Controller — /app/chat.*)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e0f2f1;strokeColor=#00695c;fontColor=#004d40;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="620" y="330" width="440" height="132" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_ctrl_a0" value="- chatService: ChatService" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ws_ctrl" vertex="1">
+                    <mxGeometry y="44" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_ctrl_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#00695c;" parent="c9_ws_ctrl" vertex="1">
+                    <mxGeometry y="64" width="440" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_ctrl_m0" value="+ handleSendMessage(req, principal): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ws_ctrl" vertex="1">
+                    <mxGeometry y="72" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_ctrl_m1" value="+ handleTyping(req, principal): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ws_ctrl" vertex="1">
+                    <mxGeometry y="92" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ws_ctrl_m2" value="+ handleRead(req, principal): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ws_ctrl" vertex="1">
+                    <mxGeometry y="112" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_mapper" value="&lt;&lt;interface&gt;&gt; ChatMapper&#10;(MapStruct Mapper)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff8e1;strokeColor=#f57f17;fontColor=#e65100;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="1160" y="330" width="420" height="92" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_mapper_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#f57f17;" parent="c9_mapper" vertex="1">
+                    <mxGeometry y="44" width="420" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_mapper_m0" value="+ toConversationResponse(entity): ChatConversationResponse" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_mapper" vertex="1">
+                    <mxGeometry y="52" width="420" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_mapper_m1" value="+ toMessageResponse(entity): ChatMessageResponse" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_mapper" vertex="1">
+                    <mxGeometry y="72" width="420" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc" value="ChatService&#10;(@Service — Core Business Logic)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e8f5e9;strokeColor=#2e7d32;fontColor=#1b5e20;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="580" width="540" height="272" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_a0" value="- conversationRepo: ChatConversationRepository" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="44" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_a1" value="- messageRepo: ChatMessageRepository" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="64" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_a2" value="- presenceService: ChatPresenceService" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="84" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_a3" value="- notificationService: NotificationService" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="104" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_a4" value="- messagingTemplate: SimpMessagingTemplate" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="124" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#2e7d32;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="144" width="540" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_m0" value="+ createOrGetActiveConversation(customerId, req)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="152" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_m1" value="+ sendMessage(senderId, isSupport, req)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="172" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_m2" value="+ assignConversation(id, staffId) [Atomic SQL]" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="192" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_m3" value="+ reassignConversation(id, adminId, req)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="212" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_m4" value="+ releaseConversation / closeConversation / markAsRead" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="232" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_chat_svc_m5" value="- notifyChatMessage(...) / notifyConversationReassigned(...)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_chat_svc" vertex="1">
+                    <mxGeometry y="252" width="540" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_pres_svc" value="ChatPresenceService&#10;(@Service — Redis Presence)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e8f5e9;strokeColor=#2e7d32;fontColor=#1b5e20;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="680" y="580" width="440" height="172" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_pres_svc_a0" value="- redisTemplate: StringRedisTemplate" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_pres_svc" vertex="1">
+                    <mxGeometry y="44" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_pres_svc_a1" value="- messagingTemplate: SimpMessagingTemplate" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_pres_svc" vertex="1">
+                    <mxGeometry y="64" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_pres_svc_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#2e7d32;" parent="c9_pres_svc" vertex="1">
+                    <mxGeometry y="84" width="440" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_pres_svc_m0" value="+ onSessionConnected(event): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_pres_svc" vertex="1">
+                    <mxGeometry y="92" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_pres_svc_m1" value="+ onSessionDisconnected(event): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_pres_svc" vertex="1">
+                    <mxGeometry y="112" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_pres_svc_m2" value="+ getOnlineStaffIds(): Set&lt;Long&gt;" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_pres_svc" vertex="1">
+                    <mxGeometry y="132" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_pres_svc_m3" value="+ getPresenceSnapshot(): ChatPresenceResponse" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_pres_svc" vertex="1">
+                    <mxGeometry y="152" width="440" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_svc" value="NotificationService&#10;(@Service — In-app Notification)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e8f5e9;strokeColor=#2e7d32;fontColor=#1b5e20;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="1200" y="580" width="460" height="172" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_svc_a0" value="- notificationRepo: NotificationRepository" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_noti_svc" vertex="1">
+                    <mxGeometry y="44" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_svc_a1" value="- eventPublisher: ApplicationEventPublisher" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_noti_svc" vertex="1">
+                    <mxGeometry y="64" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_svc_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#2e7d32;" parent="c9_noti_svc" vertex="1">
+                    <mxGeometry y="84" width="460" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_svc_m0" value="+ notify(userId, type, title, body, linkUrl, dedupeKey)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_noti_svc" vertex="1">
+                    <mxGeometry y="92" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_svc_m1" value="+ listMyNotifications(userId, unread, query)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_noti_svc" vertex="1">
+                    <mxGeometry y="112" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_svc_m2" value="+ countUnread(userId): long" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_noti_svc" vertex="1">
+                    <mxGeometry y="132" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_svc_m3" value="+ markRead(userId, id) / markAllRead(userId)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_noti_svc" vertex="1">
+                    <mxGeometry y="152" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_conv_repo" value="&lt;&lt;interface&gt;&gt; ChatConversationRepository&#10;(JpaRepository)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#f3e8ff;strokeColor=#6b21a8;fontColor=#4c1d95;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="880" width="480" height="112" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_conv_repo_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#6b21a8;" parent="c9_conv_repo" vertex="1">
+                    <mxGeometry y="44" width="480" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_conv_repo_m0" value="+ findActiveByCustomerId(customerId): Optional" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_conv_repo" vertex="1">
+                    <mxGeometry y="52" width="480" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_conv_repo_m1" value="+ atomicAssign(id, staffId, now): int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_conv_repo" vertex="1">
+                    <mxGeometry y="72" width="480" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_conv_repo_m2" value="+ countOpenByStaffIds(ids): List&lt;Object[]&gt;" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_conv_repo" vertex="1">
+                    <mxGeometry y="92" width="480" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_msg_repo" value="&lt;&lt;interface&gt;&gt; ChatMessageRepository&#10;(JpaRepository)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#f3e8ff;strokeColor=#6b21a8;fontColor=#4c1d95;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="620" y="880" width="460" height="112" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_msg_repo_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#6b21a8;" parent="c9_msg_repo" vertex="1">
+                    <mxGeometry y="44" width="460" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_msg_repo_m0" value="+ findByConversationIdAndIsDeletedFalse(id, pageable)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_msg_repo" vertex="1">
+                    <mxGeometry y="52" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_msg_repo_m1" value="+ findByConversationIdAndIdGreaterThan(id, afterId)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_msg_repo" vertex="1">
+                    <mxGeometry y="72" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_msg_repo_m2" value="+ markOpponentMessagesRead(convId, senderRole, now)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_msg_repo" vertex="1">
+                    <mxGeometry y="92" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_repo" value="&lt;&lt;interface&gt;&gt; NotificationRepository&#10;(JpaRepository)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#f3e8ff;strokeColor=#6b21a8;fontColor=#4c1d95;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="1160" y="880" width="460" height="92" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_repo_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#6b21a8;" parent="c9_noti_repo" vertex="1">
+                    <mxGeometry y="44" width="460" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_repo_m0" value="+ existsByUserIdAndDedupeKey(userId, dedupeKey)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_noti_repo" vertex="1">
+                    <mxGeometry y="52" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_noti_repo_m1" value="+ countByUserIdAndIsReadFalse(userId): long" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_noti_repo" vertex="1">
+                    <mxGeometry y="72" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_conv" value="ChatConversation&#10;(@Entity — chat_conversations)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dbeafe;strokeColor=#1d4ed8;fontColor=#1e3a8a;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="1080" width="460" height="192" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_conv_a0" value="- id: Long" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_conv" vertex="1">
+                    <mxGeometry y="44" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_conv_a1" value="- customer: User (LAZY)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_conv" vertex="1">
+                    <mxGeometry y="64" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_conv_a2" value="- assignedStaff: User (LAZY)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_conv" vertex="1">
+                    <mxGeometry y="84" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_conv_a3" value="- booking: Booking (LAZY)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_conv" vertex="1">
+                    <mxGeometry y="104" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_conv_a4" value="- status: ChatConversationStatus" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_conv" vertex="1">
+                    <mxGeometry y="124" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_conv_a5" value="- version: Long (@Version)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_conv" vertex="1">
+                    <mxGeometry y="144" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_conv_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#1d4ed8;" parent="c9_ent_conv" vertex="1">
+                    <mxGeometry y="164" width="460" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_conv_m0" value="+ isActive(): boolean" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#111827;html=1;" parent="c9_ent_conv" vertex="1">
+                    <mxGeometry y="172" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_msg" value="ChatMessage&#10;(@Entity — chat_messages)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dbeafe;strokeColor=#1d4ed8;fontColor=#1e3a8a;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="600" y="1080" width="460" height="172" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_msg_a0" value="- id: Long" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_msg" vertex="1">
+                    <mxGeometry y="44" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_msg_a1" value="- conversation: ChatConversation (LAZY)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_msg" vertex="1">
+                    <mxGeometry y="64" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_msg_a2" value="- sender: User (LAZY)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_msg" vertex="1">
+                    <mxGeometry y="84" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_msg_a3" value="- senderRole: ChatSenderRole" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_msg" vertex="1">
+                    <mxGeometry y="104" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_msg_a4" value="- messageType: ChatMessageType" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_msg" vertex="1">
+                    <mxGeometry y="124" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_msg_a5" value="- replyToMessage: ChatMessage (LAZY)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_msg" vertex="1">
+                    <mxGeometry y="144" width="460" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_msg_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#1d4ed8;" parent="c9_ent_msg" vertex="1">
+                    <mxGeometry y="164" width="460" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_noti" value="Notification &amp; NotificationType&#10;(@Entity — notifications, V29)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dbeafe;strokeColor=#1d4ed8;fontColor=#1e3a8a;strokeWidth=1.5;fontSize=11.5;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="1140" y="1080" width="480" height="152" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_noti_a0" value="- id: Long" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_noti" vertex="1">
+                    <mxGeometry y="44" width="480" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_noti_a1" value="- user: User (LAZY)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_noti" vertex="1">
+                    <mxGeometry y="64" width="480" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_noti_a2" value="- type: NotificationType (CHAT_MESSAGE, CHAT_CONVERSATION_ASSIGNED...)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_noti" vertex="1">
+                    <mxGeometry y="84" width="480" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_noti_a3" value="- title / body / linkUrl / dedupeKey: String" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_noti" vertex="1">
+                    <mxGeometry y="104" width="480" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_noti_a4" value="- isRead: boolean" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=10.5;fontColor=#1f2937;html=1;" parent="c9_ent_noti" vertex="1">
+                    <mxGeometry y="124" width="480" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_ent_noti_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#1d4ed8;" parent="c9_ent_noti" vertex="1">
+                    <mxGeometry y="144" width="480" height="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#1e3a8a;strokeWidth=1.5;" parent="1" source="c9_ws_cfg" target="c9_ws_int" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#1e3a8a;strokeWidth=1.5;" parent="1" source="c9_rest_ctrl" target="c9_chat_svc" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#1e3a8a;strokeWidth=1.5;" parent="1" source="c9_ws_ctrl" target="c9_chat_svc" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#1e3a8a;strokeWidth=1.5;" parent="1" source="c9_chat_svc" target="c9_pres_svc" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#1e3a8a;strokeWidth=1.5;" parent="1" source="c9_chat_svc" target="c9_noti_svc" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;strokeColor=#475569;strokeWidth=1.4;" parent="1" source="c9_chat_svc" target="c9_mapper" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="330" y="550"/>
+                            <mxPoint x="1370" y="550"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="c9_e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#1e3a8a;strokeWidth=1.5;" parent="1" source="c9_chat_svc" target="c9_conv_repo" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#1e3a8a;strokeWidth=1.5;" parent="1" source="c9_chat_svc" target="c9_msg_repo" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#1e3a8a;strokeWidth=1.5;" parent="1" source="c9_noti_svc" target="c9_noti_repo" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;strokeColor=#475569;strokeWidth=1.4;" parent="1" source="c9_conv_repo" target="c9_ent_conv" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;strokeColor=#475569;strokeWidth=1.4;" parent="1" source="c9_msg_repo" target="c9_ent_msg" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;strokeColor=#475569;strokeWidth=1.4;" parent="1" source="c9_noti_repo" target="c9_ent_noti" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c9_e13" value="1 — 0..*" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=open;endFill=0;strokeColor=#1e3a8a;strokeWidth=1.5;" parent="1" source="c9_ent_conv" target="c9_ent_msg" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
             </root>
         </mxGraphModel>

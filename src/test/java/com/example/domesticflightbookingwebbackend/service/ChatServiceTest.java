@@ -11,6 +11,7 @@ import com.example.domesticflightbookingwebbackend.entity.ChatConversationStatus
 import com.example.domesticflightbookingwebbackend.entity.ChatMessage;
 import com.example.domesticflightbookingwebbackend.entity.ChatMessageType;
 import com.example.domesticflightbookingwebbackend.entity.ChatSenderRole;
+import com.example.domesticflightbookingwebbackend.entity.NotificationType;
 import com.example.domesticflightbookingwebbackend.entity.Role;
 import com.example.domesticflightbookingwebbackend.entity.User;
 import com.example.domesticflightbookingwebbackend.exception.AppException;
@@ -41,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +62,8 @@ class ChatServiceTest {
     private ChatPresenceService chatPresenceService;
     @Mock
     private SimpMessagingTemplate messagingTemplate;
+    @Mock
+    private NotificationService notificationService;
 
     private ChatMapper chatMapper;
     private ChatService chatService;
@@ -80,7 +84,8 @@ class ChatServiceTest {
                 bookingRepository,
                 chatMapper,
                 chatPresenceService,
-                messagingTemplate);
+                messagingTemplate,
+                notificationService);
 
         customer = buildUser(100L, "Nguyễn Khách", "customer@test.com", "CUSTOMER");
         otherCustomer = buildUser(101L, "Trần Khách Khác", "other@test.com", "CUSTOMER");
@@ -230,6 +235,169 @@ class ChatServiceTest {
         verify(messageRepository).save(msgCaptor.capture());
         assertThat(msgCaptor.getValue().getMessageType()).isEqualTo(ChatMessageType.SYSTEM_NOTICE);
         assertThat(msgCaptor.getValue().getContent()).contains("Phạm Nhân Viên B");
+
+        verify(notificationService).notify(
+                eq(201L),
+                eq(NotificationType.CHAT_CONVERSATION_ASSIGNED),
+                eq("Bạn được chuyển tiếp cuộc hội thoại hỗ trợ"),
+                eq("Quản Trị Viên đã chuyển tiếp hội thoại của khách hàng Nguyễn Khách cho bạn."),
+                eq("/admin/support-chat?conversationId=14"),
+                eq("chat:reassign:14:msg:70"));
+    }
+
+    @Test
+    @DisplayName("Admin tự nhận hội thoại qua reassign: không tự gửi thông báo cho chính mình")
+    void reassignConversation_doesNotSelfNotifyWhenAdminAssignsToSelf() {
+        ChatConversation waitingConv = buildConversation(25L, customer, null, ChatConversationStatus.WAITING);
+
+        when(userRepository.findWithRoleById(300L)).thenReturn(Optional.of(admin));
+        when(conversationRepository.findDetailByIdAndIsDeletedFalse(25L)).thenReturn(Optional.of(waitingConv));
+        when(conversationRepository.save(any(ChatConversation.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> {
+            ChatMessage m = inv.getArgument(0);
+            m.setId(75L);
+            return m;
+        });
+
+        chatService.reassignConversation(25L, 300L, new ReassignConversationRequest(300L));
+
+        verify(notificationService, never()).notify(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Thông báo chat: khách gửi tin trong hội thoại đã gán -> báo Staff phụ trách và Admin (không trùng)")
+    void sendMessage_customerMessageInAssignedConversationNotifiesAssignedStaffAndAdmins() {
+        ChatConversation conv = buildConversation(21L, customer, staffA, ChatConversationStatus.OPEN);
+        when(userRepository.findWithRoleById(100L)).thenReturn(Optional.of(customer));
+        when(conversationRepository.findDetailByIdAndIsDeletedFalse(21L)).thenReturn(Optional.of(conv));
+        when(userRepository.findByRoleNameInAndIsActiveTrueAndIsDeletedFalse(List.of("ADMIN")))
+                .thenReturn(List.of(admin));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> {
+            ChatMessage m = inv.getArgument(0);
+            m.setId(101L);
+            return m;
+        });
+        when(conversationRepository.save(any(ChatConversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        chatService.sendMessage(
+                100L,
+                false,
+                new SendChatMessageRequest(21L, ChatMessageType.TEXT, "Tôi cần hỗ trợ đổi chuyến bay", null, null, null));
+
+        verify(notificationService).notify(
+                eq(200L),
+                eq(NotificationType.CHAT_MESSAGE),
+                eq("Tin nhắn mới từ Nguyễn Khách"),
+                eq("Tôi cần hỗ trợ đổi chuyến bay"),
+                eq("/admin/support-chat?conversationId=21"),
+                eq("chat:msg:101"));
+        verify(notificationService).notify(
+                eq(300L),
+                eq(NotificationType.CHAT_MESSAGE),
+                eq("Tin nhắn mới từ Nguyễn Khách"),
+                eq("Tôi cần hỗ trợ đổi chuyến bay"),
+                eq("/admin/support-chat?conversationId=21"),
+                eq("chat:msg:101"));
+        verify(notificationService, never()).notify(eq(100L), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Thông báo chat: khách gửi tin trong hội thoại WAITING -> báo toàn bộ STAFF & ADMIN hoạt động")
+    void sendMessage_customerMessageInWaitingConversationNotifiesAllActiveSupportUsers() {
+        ChatConversation conv = buildConversation(22L, customer, null, ChatConversationStatus.WAITING);
+        when(userRepository.findWithRoleById(100L)).thenReturn(Optional.of(customer));
+        when(conversationRepository.findDetailByIdAndIsDeletedFalse(22L)).thenReturn(Optional.of(conv));
+        when(userRepository.findByRoleNameInAndIsActiveTrueAndIsDeletedFalse(List.of("STAFF", "ADMIN")))
+                .thenReturn(List.of(staffA, staffB, admin));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> {
+            ChatMessage m = inv.getArgument(0);
+            m.setId(102L);
+            return m;
+        });
+        when(conversationRepository.save(any(ChatConversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        chatService.sendMessage(
+                100L,
+                false,
+                new SendChatMessageRequest(22L, ChatMessageType.TEXT, "Có ai hỗ trợ không ạ?", null, null, null));
+
+        verify(notificationService).notify(
+                eq(200L),
+                eq(NotificationType.CHAT_MESSAGE),
+                eq("Tin nhắn mới từ Nguyễn Khách"),
+                eq("Có ai hỗ trợ không ạ?"),
+                eq("/admin/support-chat?conversationId=22"),
+                eq("chat:msg:102"));
+        verify(notificationService).notify(
+                eq(201L),
+                eq(NotificationType.CHAT_MESSAGE),
+                eq("Tin nhắn mới từ Nguyễn Khách"),
+                eq("Có ai hỗ trợ không ạ?"),
+                eq("/admin/support-chat?conversationId=22"),
+                eq("chat:msg:102"));
+        verify(notificationService).notify(
+                eq(300L),
+                eq(NotificationType.CHAT_MESSAGE),
+                eq("Tin nhắn mới từ Nguyễn Khách"),
+                eq("Có ai hỗ trợ không ạ?"),
+                eq("/admin/support-chat?conversationId=22"),
+                eq("chat:msg:102"));
+    }
+
+    @Test
+    @DisplayName("Thông báo chat: Admin trả lời hội thoại -> gửi thông báo CHAT_MESSAGE cho khách hàng")
+    void sendMessage_adminReplyNotifiesCustomer() {
+        ChatConversation conv = buildConversation(23L, customer, staffA, ChatConversationStatus.OPEN);
+        when(userRepository.findWithRoleById(300L)).thenReturn(Optional.of(admin));
+        when(conversationRepository.findDetailByIdAndIsDeletedFalse(23L)).thenReturn(Optional.of(conv));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> {
+            ChatMessage m = inv.getArgument(0);
+            m.setId(103L);
+            return m;
+        });
+        when(conversationRepository.save(any(ChatConversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        chatService.sendMessage(
+                300L,
+                true,
+                new SendChatMessageRequest(23L, ChatMessageType.TEXT, "Admin đã kiểm tra đơn giúp bạn", null, null, null));
+
+        verify(notificationService).notify(
+                eq(100L),
+                eq(NotificationType.CHAT_MESSAGE),
+                eq("Quản trị viên Quản Trị Viên đã trả lời tin nhắn"),
+                eq("Admin đã kiểm tra đơn giúp bạn"),
+                eq("/?openChat=1&conversationId=23"),
+                eq("chat:msg:103"));
+        verify(notificationService, never()).notify(eq(300L), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Thông báo chat: Staff trả lời hội thoại -> gửi thông báo CHAT_MESSAGE cho khách hàng")
+    void sendMessage_staffReplyNotifiesCustomer() {
+        ChatConversation conv = buildConversation(24L, customer, staffA, ChatConversationStatus.OPEN);
+        when(userRepository.findWithRoleById(200L)).thenReturn(Optional.of(staffA));
+        when(conversationRepository.findDetailByIdAndIsDeletedFalse(24L)).thenReturn(Optional.of(conv));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> {
+            ChatMessage m = inv.getArgument(0);
+            m.setId(104L);
+            return m;
+        });
+        when(conversationRepository.save(any(ChatConversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        chatService.sendMessage(
+                200L,
+                true,
+                new SendChatMessageRequest(24L, ChatMessageType.TEXT, "Chào bạn, tôi đang kiểm tra vé", null, null, null));
+
+        verify(notificationService).notify(
+                eq(100L),
+                eq(NotificationType.CHAT_MESSAGE),
+                eq("Nhân viên hỗ trợ Lê Nhân Viên A đã trả lời tin nhắn"),
+                eq("Chào bạn, tôi đang kiểm tra vé"),
+                eq("/?openChat=1&conversationId=24"),
+                eq("chat:msg:104"));
+        verify(notificationService, never()).notify(eq(200L), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -270,6 +438,62 @@ class ChatServiceTest {
         assertThat(resp.content()).isEqualTo("Xin chào nhân viên");
         assertThat(resp.content()).doesNotContain("<script>", "<b>");
         assertThat(resp.clientTempId()).isEqualTo("tmp-1");
+    }
+
+    @Test
+    @DisplayName("Trả lời tin nhắn: lưu liên kết và trả preview của tin gốc")
+    void sendMessage_attachesReplyPreviewFromSameConversation() {
+        ChatConversation conv = buildConversation(19L, customer, staffA, ChatConversationStatus.OPEN);
+        ChatMessage original = new ChatMessage();
+        original.setId(90L);
+        original.setConversation(conv);
+        original.setSender(customer);
+        original.setSenderRole(ChatSenderRole.CUSTOMER);
+        original.setMessageType(ChatMessageType.TEXT);
+        original.setContent("Tôi muốn đổi vé");
+        original.setIsDeleted(false);
+
+        when(userRepository.findWithRoleById(200L)).thenReturn(Optional.of(staffA));
+        when(conversationRepository.findDetailByIdAndIsDeletedFalse(19L)).thenReturn(Optional.of(conv));
+        when(messageRepository.findByIdAndConversationIdAndIsDeletedFalse(90L, 19L))
+                .thenReturn(Optional.of(original));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> {
+            ChatMessage message = inv.getArgument(0);
+            message.setId(91L);
+            return message;
+        });
+        when(conversationRepository.save(any(ChatConversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChatMessageResponse response = chatService.sendMessage(
+                200L,
+                true,
+                new SendChatMessageRequest(19L, ChatMessageType.TEXT, "Được, tôi hỗ trợ bạn", null, null, null, 90L));
+
+        assertThat(response.replyTo()).isNotNull();
+        assertThat(response.replyTo().id()).isEqualTo(90L);
+        assertThat(response.replyTo().content()).isEqualTo("Tôi muốn đổi vé");
+
+        ArgumentCaptor<ChatMessage> messageCaptor = ArgumentCaptor.forClass(ChatMessage.class);
+        verify(messageRepository).save(messageCaptor.capture());
+        assertThat(messageCaptor.getValue().getReplyToMessage()).isSameAs(original);
+    }
+
+    @Test
+    @DisplayName("Trả lời tin nhắn: từ chối tin gốc không thuộc cùng hội thoại")
+    void sendMessage_rejectsReplyTargetFromAnotherConversation() {
+        ChatConversation conv = buildConversation(20L, customer, staffA, ChatConversationStatus.OPEN);
+        when(userRepository.findWithRoleById(200L)).thenReturn(Optional.of(staffA));
+        when(conversationRepository.findDetailByIdAndIsDeletedFalse(20L)).thenReturn(Optional.of(conv));
+        when(messageRepository.findByIdAndConversationIdAndIsDeletedFalse(90L, 20L))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> chatService.sendMessage(
+                200L,
+                true,
+                new SendChatMessageRequest(20L, ChatMessageType.TEXT, "Trả lời", null, null, null, 90L)))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> assertThat(((AppException) ex).getErrorCode().getHttpStatus())
+                        .isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     @Test

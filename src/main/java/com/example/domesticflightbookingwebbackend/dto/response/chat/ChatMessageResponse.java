@@ -12,6 +12,7 @@ public record ChatMessageResponse(
         String messageType,
         String content,
         String attachmentUrl,
+        ChatReplyPreviewResponse replyTo,
         ChatBookingSummaryResponse booking,
         Boolean isRead,
         LocalDateTime readAt,
