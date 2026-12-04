@@ -300,3 +300,46 @@
 | `/api/notifications/unread-count` | `GET` | Đếm số lượng thông báo chưa đọc (Frontend Polling 60 giây) | `NOTIFICATION_READ_SELF` |
 | `/api/notifications/{id}/read` | `PATCH` | Đánh dấu một thông báo của tôi là đã đọc | `NOTIFICATION_READ_SELF` |
 | `/api/notifications/read-all` | `PATCH` | Đánh dấu tất cả thông báo của tôi là đã đọc | `NOTIFICATION_READ_SELF` |
+
+---
+
+### 2.15 Phân hệ Hỗ trợ Trực tuyến Thời gian thực (`ChatController` · `ChatWebSocketController`)
+
+#### 2.15.1 REST API (`/api/chat/**`) — Bọc trong `ApiResponse<T>` & `PageData<T>`
+
+| Endpoint | HTTP Method | Tên Chức năng API | Quyền hạn (Auth / Permission) |
+| :--- | :---: | :--- | :--- |
+| `/api/chat/conversations` | `POST` | Khách lấy hội thoại đang mở (`WAITING`/`OPEN`) hoặc tạo mới kèm Hybrid Auto-Routing | `CHAT_SELF` |
+| `/api/chat/conversations/me` | `GET` | Khách xem lịch sử các cuộc hội thoại của chính mình (phân trang `PageData`) | `CHAT_SELF` |
+| `/api/chat/conversations` | `GET` | Staff/Admin xem danh sách hội thoại theo `tab` (`WAITING` \| `MINE` \| `ALL` \| `CLOSED`), `keyword` | `CHAT_SUPPORT_READ` |
+| `/api/chat/conversations/{id}` | `GET` | Xem chi tiết hội thoại (thông tin khách + đơn vé ngữ cảnh, kiểm tra chủ sở hữu chống IDOR) | `CHAT_SELF` / `CHAT_SUPPORT_READ` |
+| `/api/chat/conversations/{id}/messages` | `GET` | Tải lịch sử tin nhắn (phân trang hoặc `after_id` để đồng bộ tin bị lỡ sau reconnect) | `CHAT_SELF` / `CHAT_SUPPORT_READ` |
+| `/api/chat/conversations/{id}/messages` | `POST` | Gửi tin nhắn qua REST fallback (hỗ trợ `reply_to_message_id`, lọc XSS `jsoup`) | `CHAT_SELF` / `CHAT_SUPPORT_REPLY` |
+| `/api/chat/conversations/{id}/assign` | `POST` | Staff/Admin tiếp nhận hội thoại `WAITING` (Atomic Conditional SQL Update, `409` nếu đã có người nhận) | `CHAT_SUPPORT_REPLY` |
+| `/api/chat/conversations/{id}/release` | `POST` | Trả hội thoại `OPEN` về hàng chờ chung `WAITING` (`assigned_staff_id = NULL`) | `CHAT_SUPPORT_REPLY` |
+| `/api/chat/conversations/{id}/reassign` | `POST` | Admin chuyển tiếp/chuyển giao hội thoại cho `target_staff_id` & phát thông báo `CHAT_CONVERSATION_ASSIGNED` | `CHAT_SUPPORT_REASSIGN` |
+| `/api/chat/conversations/{id}/close` | `POST` | Đóng hội thoại (`CLOSED`) và phát sự kiện realtime `CONVERSATION_CLOSED` | `CHAT_SUPPORT_REPLY` |
+| `/api/chat/conversations/{id}/read` | `POST` | Đánh dấu đã đọc tin nhắn phía đối diện, reset bộ đếm `unread_*_count` | `CHAT_SELF` / `CHAT_SUPPORT_READ` |
+| `/api/chat/unread-count` | `GET` | Đếm tổng số tin nhắn chat chưa đọc của người dùng hiện tại | `CHAT_SELF` / `CHAT_SUPPORT_READ` |
+| `/api/chat/attachments` | `POST` | Tải ảnh đính kèm (`multipart/form-data`) lên Cloudinary, trả về `attachment_url` | `CHAT_SELF` / `CHAT_SUPPORT_REPLY` |
+| `/api/chat/agents` | `GET` | Admin lấy danh sách `STAFF`/`ADMIN` hoạt động kèm trạng thái online & số hội thoại `OPEN` | `CHAT_SUPPORT_REASSIGN` |
+| `/api/chat/presence` | `GET` | Lấy trạng thái trực tuyến hiện tại của đội hỗ trợ (`online_staff_count`, `is_support_online`) | Đã đăng nhập (`isAuthenticated`) |
+
+#### 2.15.2 WebSocket STOMP Protocol (`/ws`)
+- **Handshake & Proxy:** Endpoint native WebSocket `/ws` (không dùng SockJS), `SecurityConfig` cho phép `/ws` và `/ws/**`, `WebSocketConfig` cấu hình `setAllowedOriginPatterns` từ `app.cors.allowed-origins` và dùng chung `JsonMapper` (`SNAKE_CASE`). Qua Nginx Reverse Proxy (`location ^~ /ws`) với `proxy_http_version 1.1`, `Upgrade $http_upgrade`, `Connection "upgrade"`, `proxy_buffering off`.
+- **Xác thực & Chống IDOR (`WebSocketAuthChannelInterceptor`):**
+  - Frame `CONNECT`: đọc header `Authorization: Bearer <access_token>` → xác thực JWT + Redis Blacklist (`InvalidatedToken`) + nạp `CachedAuthorities`.
+  - Frame `SUBSCRIBE`: `/topic/chat/queue` bắt buộc `CHAT_SUPPORT_READ`; `/topic/chat/conversations/{id}` bắt buộc là chủ hội thoại hoặc `CHAT_SUPPORT_READ`.
+- **Client → Server (`@MessageMapping`):** `/app/chat.send` (hỗ trợ `reply_to_message_id`), `/app/chat.typing`, `/app/chat.read`.
+- **Server → Client (Broker Topics):**
+  - `/topic/chat/conversations/{id}`: `MESSAGE_NEW`, `TYPING`, `READ_RECEIPT`.
+  - `/topic/chat/queue` (`STAFF`/`ADMIN`): `CONVERSATION_CREATED`, `MESSAGE_NEW`, `CONVERSATION_ASSIGNED`, `CONVERSATION_RELEASED`, `CONVERSATION_CLOSED`, `CONVERSATION_UPDATED`.
+  - `/topic/chat/presence`: `online_staff_count`, `is_support_online`.
+
+#### 2.15.3 Kích hoạt Thông báo In-app cho 4 Luồng Chat (`V29__add_chat_notification_types.sql`)
+| Luồng Sự kiện | `NotificationType` | Người nhận (Chống tự gửi & khử trùng) | `title` / `link_url` / `dedupe_key` |
+| :--- | :--- | :--- | :--- |
+| **1. Khách hàng gửi tin nhắn** | `CHAT_MESSAGE` | `assignedStaff` + các `ADMIN` hoạt động (nếu đã gán) hoặc toàn bộ `STAFF` + `ADMIN` hoạt động (nếu `WAITING`) | `title`: `"Tin nhắn mới từ <customerName>"`<br>`link_url`: `"/admin/support-chat?conversationId=<id>"`<br>`dedupe_key`: `"chat:msg:<messageId>"` |
+| **2. `ADMIN` trả lời khách** | `CHAT_MESSAGE` | `CUSTOMER` chủ hội thoại | `title`: `"Quản trị viên <adminName> đã trả lời tin nhắn"`<br>`link_url`: `"/?openChat=1&conversationId=<id>"`<br>`dedupe_key`: `"chat:msg:<messageId>"` |
+| **3. `STAFF` trả lời khách** | `CHAT_MESSAGE` | `CUSTOMER` chủ hội thoại | `title`: `"Nhân viên hỗ trợ <staffName> đã trả lời tin nhắn"`<br>`link_url`: `"/?openChat=1&conversationId=<id>"`<br>`dedupe_key`: `"chat:msg:<messageId>"` |
+| **4. `ADMIN` chuyển tiếp cho `STAFF`** | `CHAT_CONVERSATION_ASSIGNED` | `targetStaff` được chỉ định | `title`: `"Bạn được chuyển tiếp cuộc hội thoại hỗ trợ"`<br>`body`: `"<adminName> đã chuyển tiếp hội thoại của khách hàng <customerName> cho bạn."`<br>`link_url`: `"/admin/support-chat?conversationId=<id>"`<br>`dedupe_key`: `"chat:reassign:<conversationId>:msg:<noticeMessageId>"` |

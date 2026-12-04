@@ -104,7 +104,8 @@ public class ChatController {
                 request.content(),
                 request.attachmentUrl(),
                 request.bookingId(),
-                request.clientTempId());
+                request.clientTempId(),
+                request.replyToMessageId());
         return ApiResponse.success(chatService.sendMessage(currentUserId, isSupport, normalized));
     }
 

@@ -88,10 +88,10 @@ WHERE id = :conversationId
 
 ### 3.2 Bảo mật & Xác thực STOMP (Slim JWT + Redis RBAC)
 Vì Browser `WebSocket` API không hỗ trợ custom `Authorization` header trong bước HTTP Handshake:
-1. **HTTP Handshake (`/ws`)**: Cho phép đi qua ở `SecurityConfig` (kiểm soát chặt `allowedOriginPatterns` theo CORS cấu hình dự án). **Tuyệt đối không** truyền JWT trên URL query string.
+1. **HTTP Handshake (`/ws`, `/ws/**`)**: Cho phép đi qua ở `SecurityConfig`, kiểm soát chặt `setAllowedOriginPatterns` từ `app.cors.allowed-origins` trong `WebSocketConfig` (native WebSocket, không dùng SockJS) và dùng chung `JsonMapper` (`SNAKE_CASE`) để payload đồng nhất với REST API. **Tuyệt đối không** truyền JWT trên URL query string.
 2. **STOMP `CONNECT` Frame**: Frontend gửi header `Authorization: Bearer <access_token>`.
    - `WebSocketAuthChannelInterceptor` chặn lệnh `CONNECT`:
-     - Giải mã JWT bằng `JwtDecoder` sẵn có của dự án.
+     - Giải mã JWT bằng `CustomJwtDecoder` sẵn có của dự án.
      - Kiểm tra `jti` trong Redis Blacklist (`InvalidatedToken`).
      - Nạp `CachedAuthorities` từ Redis giống hệt luồng REST API.
      - Gắn `Authentication` (với `Principal.getName() = userId`) vào `StompHeaderAccessor`.
@@ -101,6 +101,37 @@ Vì Browser `WebSocket` API không hỗ trợ custom `Authorization` header tron
    - Send `/app/chat.send`: Kiểm tra quyền gửi (Customer chỉ gửi được hội thoại của mình; Staff chỉ gửi được hội thoại đã được gán cho mình; Admin có thể gửi nếu đã nhận hoặc tiếp quản).
 4. **Chống XSS**: Nội dung tin nhắn dạng `TEXT` được sanitize/strip HTML tags bằng `jsoup` (`Safelist.none()`) phía Backend trước khi lưu DB và broadcast.
 
+### 3.4 Cấu hình Nginx WebSocket Reverse Proxy (`domestic-flight-booking-web-frontend/nginx.conf`)
+Khi triển khai qua Docker/Nginx (Frontend và Backend chạy sau Reverse Proxy), Nginx sử dụng `map $http_upgrade $connection_upgrade` và khối `location ^~ /ws` với các chỉ thị nâng cấp HTTP/1.1 WebSocket để duy trì kết nối realtime ổn định:
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $backend http://backend:8080;
+
+    location ^~ /ws {
+        proxy_pass $backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 60s;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        proxy_buffering off;
+        proxy_cache off;
+    }
+}
+```
+> *Lưu ý:* Ở môi trường local dev (`ng serve`), Angular kết nối qua URL WebSocket đã cấu hình (`ws://localhost:8080/ws` hoặc `proxy.conf.json`); ở môi trường Docker/Production, Frontend kết nối same-origin (`/ws` → `ws://` hoặc `wss://` theo `window.location.protocol`) đi qua khối `location ^~ /ws` của Nginx.
+
 ### 3.3 Tận dụng Redis 7.2 sẵn có
 - **Presence (Trạng thái Online của Staff/Admin):**
   - Khi Staff/Admin kết nối STOMP (`SessionConnectedEvent`), thêm `userId` vào Redis Key `chat:online:staff` (hoặc key riêng `chat:online:staff:{userId}` với TTL 60s, gia hạn khi nhận heartbeat/message).
@@ -109,7 +140,7 @@ Vì Browser `WebSocket` API không hỗ trợ custom `Authorization` header tron
 
 ---
 
-## 4. Thiết kế Cơ sở dữ liệu (Flyway `V27__create_chat_tables.sql`)
+## 4. Thiết kế Cơ sở dữ liệu (Flyway `V27`, `V28`, `V29`)
 
 ### 4.1 Bảng `chat_conversations`
 | Cột | Kiểu dữ liệu | Ràng buộc / Ghi chú |
@@ -153,6 +184,7 @@ Vì Browser `WebSocket` API không hỗ trợ custom `Authorization` header tron
 | `content` | `TEXT` | NOT NULL DEFAULT `''` |
 | `attachment_url` | `VARCHAR(500)` | NULLABLE — URL ảnh trên Cloudinary |
 | `booking_id` | `BIGINT` | NULLABLE, FK → `bookings(id)` (khi `message_type = 'BOOKING_CARD'`) |
+| `reply_to_message_id` | `BIGINT` | NULLABLE, self-FK → `chat_messages(id)`; chỉ tham chiếu tin nhắn còn tồn tại trong cùng hội thoại |
 | `is_read` | `BOOLEAN` | NOT NULL DEFAULT `FALSE` |
 | `read_at` | `TIMESTAMPTZ` | NULLABLE |
 | `is_deleted` | `BOOLEAN` | NOT NULL DEFAULT `FALSE` |
@@ -160,6 +192,7 @@ Vì Browser `WebSocket` API không hỗ trợ custom `Authorization` header tron
 
 **Index quan trọng:**
 - `idx_chat_msg_conv_created` ON `(conversation_id, id DESC)` WHERE `is_deleted = false`
+- `idx_chat_msg_reply_to` ON `(reply_to_message_id)` WHERE `reply_to_message_id IS NOT NULL` (thêm ở V28)
 
 ### 4.3 Seed RBAC Permissions (trong cùng `V27__create_chat_tables.sql`)
 | Permission Key | Mô tả | Roles được cấp |
@@ -168,6 +201,18 @@ Vì Browser `WebSocket` API không hỗ trợ custom `Authorization` header tron
 | `CHAT_SUPPORT_READ` | Xem hàng chờ và danh sách hội thoại hỗ trợ khách hàng | `STAFF`, `ADMIN` |
 | `CHAT_SUPPORT_REPLY` | Tiếp nhận, trả lời và đóng hội thoại hỗ trợ | `STAFF`, `ADMIN` |
 | `CHAT_SUPPORT_REASSIGN` | Chuyển giao hội thoại đang xử lý sang nhân viên khác | `ADMIN` |
+
+### 4.4 Tích hợp Thông báo In-app cho 4 Luồng Chat (`V29__add_chat_notification_types.sql`)
+Migration `V29__add_chat_notification_types.sql` mở rộng ràng buộc `notifications_type_check` trên bảng `notifications` thêm 2 giá trị `NotificationType` (chỉ phát In-app, không gửi Email):
+- `CHAT_MESSAGE`: Thông báo có tin nhắn chat mới.
+- `CHAT_CONVERSATION_ASSIGNED`: Thông báo nhân viên được chuyển tiếp/chuyển giao hội thoại hỗ trợ.
+
+| Luồng Thông báo | Loại (`NotificationType`) | Người nhận (không bao giờ tự gửi cho chính mình) | `title` / `body` | `link_url` & `dedupe_key` |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Khách hàng gửi tin nhắn** | `CHAT_MESSAGE` | Nếu đã gán: `assignedStaff` + các `ADMIN` đang hoạt động (khử trùng). Nếu `WAITING`: toàn bộ `STAFF` + `ADMIN` đang hoạt động. | `title`: `"Tin nhắn mới từ <customerName>"` | `link_url`: `"/admin/support-chat?conversationId=<id>"`<br>`dedupe_key`: `"chat:msg:<messageId>"` |
+| **2. `ADMIN` trả lời hội thoại** | `CHAT_MESSAGE` | `CUSTOMER` chủ hội thoại | `title`: `"Quản trị viên <adminName> đã trả lời tin nhắn"` | `link_url`: `"/?openChat=1&conversationId=<id>"`<br>`dedupe_key`: `"chat:msg:<messageId>"` |
+| **3. `STAFF` trả lời hội thoại** | `CHAT_MESSAGE` | `CUSTOMER` chủ hội thoại | `title`: `"Nhân viên hỗ trợ <staffName> đã trả lời tin nhắn"` | `link_url`: `"/?openChat=1&conversationId=<id>"`<br>`dedupe_key`: `"chat:msg:<messageId>"` |
+| **4. `ADMIN` chuyển tiếp hội thoại cho `STAFF`** | `CHAT_CONVERSATION_ASSIGNED` | `targetStaff` được chỉ định | `title`: `"Bạn được chuyển tiếp cuộc hội thoại hỗ trợ"`<br>`body`: `"<adminName> đã chuyển tiếp hội thoại của khách hàng <customerName> cho bạn."` | `link_url`: `"/admin/support-chat?conversationId=<id>"`<br>`dedupe_key`: `"chat:reassign:<conversationId>:msg:<noticeMessageId>"` |
 
 ---
 
@@ -182,14 +227,18 @@ Vì Browser `WebSocket` API không hỗ trợ custom `Authorization` header tron
 | `GET` | `/api/chat/conversations` | `CHAT_SUPPORT_READ` | Staff/Admin lấy danh sách hội thoại theo filter `tab` (`WAITING` \| `MINE` \| `ALL` \| `CLOSED`), `keyword`, phân trang `PageData`. |
 | `GET` | `/api/chat/conversations/{id}` | `CHAT_SELF` hoặc `CHAT_SUPPORT_READ` | Xem chi tiết hội thoại (kèm thông tin khách + tóm tắt đơn vé nếu có). Check chủ sở hữu chống IDOR. |
 | `GET` | `/api/chat/conversations/{id}/messages` | `CHAT_SELF` hoặc `CHAT_SUPPORT_READ` | Lấy lịch sử tin nhắn (hỗ trợ `page`, `size` và tham số `after_id` để đồng bộ tin bị lỡ sau reconnect). |
+| `POST` | `/api/chat/conversations/{id}/messages` | `CHAT_SELF` hoặc `CHAT_SUPPORT_REPLY` | Gửi tin nhắn; có thể kèm `reply_to_message_id` để trích dẫn tin gốc trong cùng hội thoại. |
 | `POST` | `/api/chat/conversations/{id}/assign` | `CHAT_SUPPORT_REPLY` | Staff/Admin bấm **Tiếp nhận** hội thoại `WAITING` (Atomic SQL Update, trả `409` nếu đã có người nhận). |
 | `POST` | `/api/chat/conversations/{id}/release` | `CHAT_SUPPORT_REPLY` | Staff đang phụ trách bấm **Trả về hàng chờ** (`OPEN` → `WAITING`, `assigned_staff_id = NULL`). |
 | `POST` | `/api/chat/conversations/{id}/reassign` | `CHAT_SUPPORT_REASSIGN` | Admin chuyển giao hội thoại (`WAITING` hoặc `OPEN`) cho `target_staff_id`. |
 | `GET` | `/api/chat/agents` | `CHAT_SUPPORT_REASSIGN` | Admin lấy danh sách `STAFF`/`ADMIN` hoạt động kèm trạng thái online & số hội thoại đang xử lý để chọn chuyển giao. |
 | `POST` | `/api/chat/conversations/{id}/close` | `CHAT_SUPPORT_REPLY` | Đóng hội thoại (`CLOSED`), phát sự kiện realtime. |
 | `POST` | `/api/chat/conversations/{id}/read` | `CHAT_SELF` hoặc `CHAT_SUPPORT_READ` | Đánh dấu đã đọc các tin nhắn từ phía đối diện, reset `unread_*_count = 0`. |
+| `GET` | `/api/chat/unread-count` | `CHAT_SELF` hoặc `CHAT_SUPPORT_READ` | Đếm tổng số tin nhắn chat chưa đọc của người dùng hiện tại. |
 | `POST` | `/api/chat/attachments` | `CHAT_SELF` hoặc `CHAT_SUPPORT_REPLY` | Upload ảnh đính kèm (jpg/png/webp, tối đa 5MB) lên Cloudinary, trả về `attachment_url`. |
 | `GET` | `/api/chat/presence` | Đã đăng nhập | Lấy trạng thái trực tuyến của đội hỗ trợ (`online_staff_count`, `is_support_online`). |
+
+Timestamp chat được serialize từ `LocalDateTime` theo UTC, không có hậu tố múi giờ; giao diện diễn giải giá trị này là UTC và hiển thị theo `Asia/Ho_Chi_Minh`.
 
 ### 5.2 WebSocket STOMP Endpoints (`/ws`)
 
@@ -203,12 +252,16 @@ Vì Browser `WebSocket` API không hỗ trợ custom `Authorization` header tron
   - `type: "MESSAGE_NEW"` (tin nhắn mới đã lưu DB)
   - `type: "TYPING"` (`user_id`, `full_name`, `is_typing`)
   - `type: "READ_RECEIPT"` (`reader_id`, `reader_role`, `read_at`)
-  - `type: "CONVERSATION_UPDATED"` (`status`, `assigned_staff_id`, `assigned_staff_name`)
 - `/topic/chat/queue` — Chỉ dành cho `STAFF`/`ADMIN`:
   - `type: "CONVERSATION_CREATED"` (khách mới nhắn vào hàng chờ)
+  - `type: "MESSAGE_NEW"` (tin nhắn mới cập nhật preview & badge unread)
   - `type: "CONVERSATION_ASSIGNED"` (ẩn nút tiếp nhận trên màn hình người khác ngay lập tức)
-  - `type: "CONVERSATION_UPDATED"` (có tin nhắn mới / đóng hội thoại → cập nhật preview & badge unread)
+  - `type: "CONVERSATION_RELEASED"` (hội thoại được trả về hàng chờ `WAITING`)
+  - `type: "CONVERSATION_CLOSED"` (hội thoại đã đóng)
+  - `type: "CONVERSATION_UPDATED"` (cập nhật trạng thái / metadata hội thoại)
 - `/topic/chat/presence` — Trạng thái trực tuyến của đội ngũ hỗ trợ (`online_staff_count`, `is_support_online`).
+
+Gửi tin nhắn qua REST hoặc STOMP có thể kèm `reply_to_message_id`. Máy chủ chỉ chấp nhận tin gốc còn tồn tại, không bị xóa và thuộc cùng hội thoại; response và sự kiện `MESSAGE_NEW` trả thêm `reply_to` gồm người gửi, loại tin, nội dung và URL ảnh để hiển thị trích dẫn.
 
 ---
 
@@ -219,12 +272,19 @@ Vì Browser `WebSocket` API không hỗ trợ custom `Authorization` header tron
   - `chat-api.service.ts`: Gọi REST API `/api/chat/...`.
   - `chat-socket.service.ts`: Quản lý kết nối STOMP singleton, tự lấy Access Token mới nhất trong `beforeConnect`, expose Angular Signals (`connectionState`, `supportOnlineCount`, `queueEvents`).
 - **Customer UI (`src/app/features/chat/`):**
-  - `CustomerChatWidgetComponent` (Standalone, `OnPush`): Bong bóng chat nổi góc dưới phải ở layout khách hàng, hiển thị badge số tin chưa đọc, trạng thái online của nhân viên, chọn nhanh đơn đặt vé của tôi để gửi `BOOKING_CARD`, upload ảnh, indicator "nhân viên đang nhập...".
-- **Staff / Admin UI (`src/app/features/staff/chat/` hoặc `admin/chat/`):**
+  - `CustomerChatWidgetComponent` (Standalone, `OnPush`): Bong bóng chat nổi góc dưới phải ở layout khách hàng, hiển thị badge số tin chưa đọc, trạng thái online của nhân viên, chọn nhanh đơn đặt vé của tôi để gửi `BOOKING_CARD`, upload ảnh, trích dẫn phản hồi, indicator "nhân viên đang nhập...", hỗ trợ deep-link từ thông báo `/?openChat=1&conversationId=<id>`.
+- **Staff / Admin UI (`src/app/features/admin/support-chat/` — route `/admin/support-chat`):**
   - `SupportChatInboxComponent` (Standalone, `OnPush`, lazy-loaded route):
+    - Khoảng đệm ngoài cân đối (không dính sát mép khung nhìn).
     - Cột trái: Tab *Chờ tiếp nhận* (có badge) / *Của tôi* / *Tất cả* / *Đã đóng*, thanh tìm kiếm.
-    - Cột giữa: Khung tin nhắn realtime, thanh hành động (nút **Tiếp nhận** khi `WAITING`, nút **Chuyển giao** cho Admin, nút **Đóng hội thoại**), ô nhập + gửi ảnh.
+    - Cột giữa: Khung tin nhắn realtime, thanh hành động (nút **Tiếp nhận** khi `WAITING`, nút **Trả về hàng chờ**, nút **Chuyển giao** cho Admin, nút **Đóng hội thoại**), ô nhập + gửi ảnh + trích dẫn.
     - Cột phải: Thông tin khách hàng (tên, email, SĐT) + thẻ tóm tắt đơn đặt vé liên quan (`booking_code`, hành trình, trạng thái thanh toán).
+    - Hỗ trợ deep-link từ thông báo `/admin/support-chat?conversationId=<id>`.
+- **Quy chuẩn UX Bắt buộc cho cả 2 Giao diện Chat:**
+  - **Nhấn `Enter` gửi & xóa trắng ô nhập tức thì:** Chặn xuống dòng bằng `event.preventDefault()` (cho phép `Shift+Enter` xuống dòng và bỏ qua khi đang gõ IME `isComposing`), xóa ngay cả Angular Signal và giá trị DOM của ô nhập.
+  - **Ẩn thanh cuộn dọc trực quan:** Áp dụng `scrollbar-width: none; -ms-overflow-style: none;` và `::-webkit-scrollbar { display: none; }` cho vùng tin nhắn (vẫn cuộn mượt bằng chuột/cảm ứng).
+  - **Tự động cuộn xuống cuối (Auto-scroll):** Tự động cuộn tới tin nhắn mới nhất khi gửi tin, nhận tin realtime hoặc mở/chuyển cuộc hội thoại.
+  - **Responsive 3 điểm gãy (`375px`, `768px`, `1440px`):** Không tràn ngang, chuyển đổi mượt giữa danh sách hội thoại và khung chat trên màn hình nhỏ.
 
 ---
 

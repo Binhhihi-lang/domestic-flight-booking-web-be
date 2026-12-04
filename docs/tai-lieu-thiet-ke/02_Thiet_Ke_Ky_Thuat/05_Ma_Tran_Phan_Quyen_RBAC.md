@@ -10,9 +10,9 @@
 
 | Vai trò (`role.name`) | Đối tượng Gán | Phân vùng URL Được phép Truy cập | Cơ chế Kiểm soát Quyền |
 | :--- | :--- | :--- | :--- |
-| **`CUSTOMER`** | Khách hàng thành viên đăng ký tài khoản | `/api/public/**`, `/api/auth/**`, `/api/profile/**`, `/api/my-vouchers/**`, `/api/bookings/**`, `/api/payments/**`, `/api/e-tickets/**`, `/api/notifications/**` | Chỉ có các quyền hậu tố `_SELF` (thao tác trên dữ liệu do chính `user_id` của mình sở hữu). Bị chặn hoàn toàn khỏi `/api/admin/**`. |
-| **`STAFF`** | Nhân viên vận hành chuyến bay | `/api/public/**`, `/api/auth/**`, `/api/profile/**`, `/api/notifications/**` và các API vận hành trong `/api/admin/**` | Có quyền xem danh mục hạ tầng bay, toàn quyền quản lý chuyến bay (`FLIGHT_*`), bảng giá chuyến (`FLIGHT_FARE_*`), tồn ghế (`SEAT_INVENTORY_*`), xem đơn đặt chỗ/thanh toán toàn hệ thống và xem `DASHBOARD_OPERATIONAL`. |
-| **`ADMIN`** | Quản trị viên hệ thống | Toàn bộ các vùng `/api/public/**`, `/api/**` và `/api/admin/**` | Sở hữu đầy đủ mọi Permission quản trị hệ thống, bao gồm quản lý tài khoản người dùng (`USER_*`), phân quyền (`ROLE_*`), toàn bộ danh mục Master Data, Khuyến mãi, Voucher, Tin tức, hủy đơn đặt chỗ và xem `DASHBOARD_OVERVIEW`. |
+| **`CUSTOMER`** | Khách hàng thành viên đăng ký tài khoản | `/api/public/**`, `/api/auth/**`, `/api/profile/**`, `/api/my-vouchers/**`, `/api/bookings/**`, `/api/payments/**`, `/api/e-tickets/**`, `/api/notifications/**`, `/api/chat/**` (tự phục vụ), `/ws` (STOMP) | Chỉ có các quyền hậu tố `_SELF` (bao gồm `CHAT_SELF`: chỉ thao tác trên dữ liệu và hội thoại do chính `user_id` của mình sở hữu). Bị chặn hoàn toàn khỏi `/api/admin/**` và `/topic/chat/queue`. |
+| **`STAFF`** | Nhân viên vận hành chuyến bay | `/api/public/**`, `/api/auth/**`, `/api/profile/**`, `/api/notifications/**`, `/api/chat/**` (hỗ trợ), `/ws` (STOMP) và các API vận hành trong `/api/admin/**` | Có quyền xem danh mục hạ tầng bay, toàn quyền quản lý chuyến bay (`FLIGHT_*`), bảng giá chuyến (`FLIGHT_FARE_*`), tồn ghế (`SEAT_INVENTORY_*`), xem đơn đặt chỗ/thanh toán toàn hệ thống, xem `DASHBOARD_OPERATIONAL` và tiếp nhận/trả lời/đóng hội thoại hỗ trợ (`CHAT_SUPPORT_READ`, `CHAT_SUPPORT_REPLY`). Không có quyền `CHAT_SUPPORT_REASSIGN`. |
+| **`ADMIN`** | Quản trị viên hệ thống | Toàn bộ các vùng `/api/public/**`, `/api/**`, `/api/admin/**` và `/ws` (STOMP) | Sở hữu đầy đủ mọi Permission quản trị hệ thống, bao gồm quản lý tài khoản người dùng (`USER_*`), phân quyền (`ROLE_*`), toàn bộ danh mục Master Data, Khuyến mãi, Voucher, Tin tức, hủy đơn đặt chỗ, xem `DASHBOARD_OVERVIEW` và toàn quyền hộp thư hỗ trợ bao gồm chuyển tiếp hội thoại (`CHAT_SUPPORT_READ`, `CHAT_SUPPORT_REPLY`, `CHAT_SUPPORT_REASSIGN`). |
 
 ---
 
@@ -60,3 +60,7 @@
 | **NOTIFICATION & DASH** | `NOTIFICATION_READ_SELF` / `UPDATE_SELF` | Xem danh sách thông báo, đếm chưa đọc & đánh dấu đã đọc | — | ✔ | ✔ | ✔ |
 | **NOTIFICATION & DASH** | `DASHBOARD_OPERATIONAL` | Xem Dashboard vận hành chuyến bay và tỷ lệ lấp đầy ghế | — | — | ✔ | ✔ |
 | **NOTIFICATION & DASH** | `DASHBOARD_OVERVIEW` | Xem Dashboard tổng quan quản trị và báo cáo doanh thu | — | — | — | ✔ |
+| **CHAT** | `CHAT_SELF` | Khách hàng mở/tạo hội thoại, nhắn tin, trích dẫn, tải ảnh và xem lịch sử chat của chính mình | — | ✔ | — | — |
+| **CHAT** | `CHAT_SUPPORT_READ` | Xem hàng chờ, danh sách hội thoại hỗ trợ, chi tiết tin nhắn và subscribe `/topic/chat/queue` | — | — | ✔ | ✔ |
+| **CHAT** | `CHAT_SUPPORT_REPLY` | Tiếp nhận (`assign`), trả lời tin nhắn, tải ảnh, trả về hàng chờ (`release`) và đóng hội thoại (`close`) | — | — | ✔ | ✔ |
+| **CHAT** | `CHAT_SUPPORT_REASSIGN` | Xem danh sách nhân viên hỗ trợ (`/api/chat/agents`) và chuyển tiếp/chuyển giao hội thoại (`reassign`) cho nhân viên khác | — | — | — | ✔ |
