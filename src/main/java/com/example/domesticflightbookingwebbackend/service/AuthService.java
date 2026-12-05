@@ -1,13 +1,13 @@
 package com.example.domesticflightbookingwebbackend.service;
 
 import com.example.domesticflightbookingwebbackend.dto.request.auth.ChangePasswordRequest;
+import com.example.domesticflightbookingwebbackend.dto.request.auth.GoogleLoginRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.auth.LoginRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.auth.PasswordResetConfirmRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.auth.PasswordResetRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.auth.RegisterRequest;
 import com.example.domesticflightbookingwebbackend.dto.response.auth.AuthenticatedUserResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.auth.LoginResponse;
-import com.example.domesticflightbookingwebbackend.dto.response.auth.UserResponse;
 import com.example.domesticflightbookingwebbackend.entity.Role;
 import com.example.domesticflightbookingwebbackend.entity.User;
 import com.example.domesticflightbookingwebbackend.entity.redis.InvalidatedToken;
@@ -23,6 +23,8 @@ import com.example.domesticflightbookingwebbackend.repository.UserRepository;
 import com.example.domesticflightbookingwebbackend.repository.redis.InvalidatedTokenRepository;
 import com.example.domesticflightbookingwebbackend.repository.redis.PasswordResetTokenRepository;
 import com.example.domesticflightbookingwebbackend.repository.redis.RefreshTokenRepository;
+import com.example.domesticflightbookingwebbackend.security.GoogleTokenVerifier;
+import com.example.domesticflightbookingwebbackend.security.GoogleUserInfo;
 import com.example.domesticflightbookingwebbackend.security.JwtService;
 import com.example.domesticflightbookingwebbackend.security.UserDetailsServiceImpl;
 import com.example.domesticflightbookingwebbackend.service.mail.MailMessage;
@@ -60,6 +62,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final MailService mailService;
+    private final GoogleTokenVerifier googleTokenVerifier;
 
     /** Gốc liên kết đặt lại mật khẩu — trang FE nhận token qua query string. */
     @Value("${app.auth.reset-link-base:http://localhost:4200/forgot-password}")
@@ -68,7 +71,7 @@ public class AuthService {
     // ================== REGISTER ==================
 
     @Transactional
-    public UserResponse register(RegisterRequest request) {
+    public LoginResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmailAndIsDeletedFalse(email)) {
             throw new DuplicateResourceException("Email đã được sử dụng");
@@ -80,6 +83,7 @@ public class AuthService {
         User user = new User();
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setAuthProvider("LOCAL");
         user.setFullName(request.fullName().trim());
         user.setPhone(request.phone());
         user.setRole(customerRole);
@@ -87,7 +91,7 @@ public class AuthService {
         user.setIsDeleted(false);
         userRepository.save(user);
 
-        return userMapper.toResponse(user);
+        return issueSession(user);
     }
 
     // ================== LOGIN ==================
@@ -98,7 +102,8 @@ public class AuthService {
         User user = userRepository.findByEmailAndIsDeletedFalse(email).orElse(null);
 
         // Message 1007 KHÔNG phân biệt sai email hay sai mật khẩu (chống dò tài khoản)
-        if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (user == null || user.getPasswordHash() == null
+                || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         }
 
@@ -106,6 +111,58 @@ public class AuthService {
             throw new AppException(ErrorCode.ACCOUNT_INACTIVE);
         }
 
+        return issueSession(user);
+    }
+
+    // ================== GOOGLE LOGIN / SIGN-UP ==================
+
+    @Transactional
+    public LoginResponse loginWithGoogle(GoogleLoginRequest request) {
+        GoogleUserInfo info = googleTokenVerifier.verify(request.idToken());
+        String email = normalizeEmail(info.email());
+
+        User user = userRepository.findByGoogleIdAndIsDeletedFalse(info.sub())
+                .or(() -> userRepository.findByEmailAndIsDeletedFalse(email))
+                .orElse(null);
+
+        if (user == null) {
+            Role customerRole = roleRepository.findByName("CUSTOMER")
+                    .orElseThrow(() -> new BusinessException("Role CUSTOMER chưa được seed"));
+            user = new User();
+            user.setEmail(email);
+            user.setPasswordHash(null);
+            user.setGoogleId(info.sub());
+            user.setAuthProvider("GOOGLE");
+            user.setFullName(info.fullName());
+            user.setAvatarUrl(info.avatarUrl());
+            user.setRole(customerRole);
+            user.setIsActive(true);
+            user.setIsDeleted(false);
+            userRepository.save(user);
+        } else {
+            if (!Boolean.TRUE.equals(user.getIsActive())) {
+                throw new AppException(ErrorCode.ACCOUNT_INACTIVE);
+            }
+            boolean changed = false;
+            if (user.getGoogleId() == null) {
+                user.setGoogleId(info.sub());
+                user.setAuthProvider(user.getPasswordHash() != null ? "BOTH" : "GOOGLE");
+                changed = true;
+            }
+            if ((user.getAvatarUrl() == null || user.getAvatarUrl().isBlank())
+                    && info.avatarUrl() != null && !info.avatarUrl().isBlank()) {
+                user.setAvatarUrl(info.avatarUrl());
+                changed = true;
+            }
+            if (changed) {
+                userRepository.save(user);
+            }
+        }
+
+        return issueSession(user);
+    }
+
+    private LoginResponse issueSession(User user) {
         String accessToken = jwtService.generateAccessToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
         saveRefreshToken(user.getId(), refreshToken);
@@ -277,6 +334,9 @@ public class AuthService {
                         "Token đặt lại mật khẩu không hợp lệ hoặc đã hết hạn"));
 
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        if (user.getGoogleId() != null) {
+            user.setAuthProvider("BOTH");
+        }
         userRepository.save(user);
 
         // Token dùng một lần
@@ -295,11 +355,18 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
 
+        if (user.getPasswordHash() == null) {
+            throw new BusinessException("Tài khoản đăng nhập bằng Google chưa có mật khẩu. Vui lòng dùng chức năng Quên mật khẩu để thiết lập mật khẩu mới.");
+        }
+
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        if (user.getGoogleId() != null) {
+            user.setAuthProvider("BOTH");
+        }
         userRepository.save(user);
 
         revokeAllRefreshTokens(user.getId());

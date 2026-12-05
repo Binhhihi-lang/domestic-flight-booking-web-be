@@ -22,12 +22,13 @@
 
 | STT | Mã UC | Tên Use Case | Tác nhân (Actor) | Mô tả tóm tắt |
 | :---: | :--- | :--- | :--- | :--- |
-| 1 | `AUTH-01` | Register | GUEST | Đăng ký tài khoản khách hàng (CUSTOMER) mới. |
+| 1 | `AUTH-01` | Register | GUEST | Đăng ký tài khoản khách hàng (CUSTOMER) mới và đăng nhập thẳng vào trang chủ. |
 | 2 | `AUTH-02` | Login | GUEST / CUSTOMER / STAFF / ADMIN | Đăng nhập hệ thống và nhận cặp Access/Refresh Token. |
 | 3 | `AUTH-03` | Logout | CUSTOMER / STAFF / ADMIN | Đăng xuất và thu hồi hiệu lực phiên đăng nhập hiện tại. |
 | 4 | `AUTH-04` | Password Reset | GUEST / CUSTOMER / STAFF / ADMIN | Yêu cầu và xác nhận đặt lại mật khẩu khi quên mật khẩu. |
 | 5 | `AUTH-05` | Change Password | CUSTOMER / STAFF / ADMIN | Đổi mật khẩu của tài khoản đang đăng nhập. |
 | 6 | `AUTH-06` | Authentication & Authorization | SYSTEM | Xác thực token, làm mới phiên và kiểm tra quyền truy cập (RBAC). |
+| 7 | `AUTH-07` | Google Sign-In / Sign-Up | GUEST / CUSTOMER / STAFF / ADMIN | Đăng nhập hoặc tự động đăng ký bằng tài khoản Google (OAuth2 GIS) và vào thẳng trang chủ. |
 | 7 | `PRO-01` | View Profile | CUSTOMER / STAFF / ADMIN | Xem thông tin hồ sơ cá nhân của chính mình. |
 | 8 | `PRO-02` | Update Profile | CUSTOMER / STAFF / ADMIN | Cập nhật hồ sơ cá nhân và tải lên ảnh đại diện (Avatar). |
 | 9 | `USR-01` | View User List | ADMIN | Xem, tìm kiếm, lọc và phân trang danh sách người dùng. |
@@ -104,9 +105,9 @@
 | **Description** | Cho phép khách vãng lai (GUEST) đăng ký tài khoản khách hàng (CUSTOMER) mới bằng email, mật khẩu, họ tên và số điện thoại. |
 | **Actor** | GUEST |
 | **Pre-condition** | 1. GUEST chưa đăng nhập vào hệ thống.<br>2. Địa chỉ email đăng ký chưa tồn tại trên bất kỳ tài khoản nào đang hoạt động (`is_deleted = false`). |
-| **Post-condition** | 1. Bản ghi người dùng mới được khởi tạo với vai trò mặc định là `CUSTOMER`, trạng thái `is_active = true`, `is_deleted = false`.<br>2. Mật khẩu được băm an toàn bằng thuật toán BCrypt trước khi lưu trữ. |
-| **Basic Flow** | 1. GUEST chọn chức năng **Đăng ký tài khoản** trên giao diện.<br>2. Hệ thống hiển thị biểu mẫu đăng ký (Họ tên, Email, Số điện thoại, Mật khẩu, Xác nhận mật khẩu).<br>3. GUEST nhập đầy đủ thông tin và nhấn **Đăng ký**.<br>4. Hệ thống kiểm tra tính hợp lệ của định dạng dữ liệu đầu vào.<br>5. Hệ thống kiểm tra tính duy nhất của địa chỉ Email trong cơ sở dữ liệu.<br>6. Hệ thống băm mật khẩu, gán vai trò `CUSTOMER` và lưu tài khoản mới.<br>7. Hệ thống trả về thông tin tài khoản vừa tạo và hiển thị thông báo đăng ký thành công. |
-| **Alternative Flow** | `3a.` GUEST chọn chuyển sang màn hình **Đăng nhập** nếu đã có tài khoản → Hệ thống điều hướng sang `AUTH-02`. |
+| **Post-condition** | 1. Bản ghi người dùng mới được khởi tạo với vai trò mặc định là `CUSTOMER`, `auth_provider = 'LOCAL'`, trạng thái `is_active = true`, `is_deleted = false`.<br>2. Mật khẩu được băm an toàn bằng thuật toán BCrypt trước khi lưu trữ.<br>3. Hệ thống cấp ngay cặp JWT Access Token và Refresh Token (lưu Refresh Token vào Redis Whitelist) và chuyển người dùng vào thẳng trang chủ (`/`). |
+| **Basic Flow** | 1. GUEST chọn chức năng **Đăng ký tài khoản** trên giao diện.<br>2. Hệ thống hiển thị biểu mẫu đăng ký (Họ tên, Email, Số điện thoại, Mật khẩu, Xác nhận mật khẩu) và nút **Tiếp tục với Google**.<br>3. GUEST nhập đầy đủ thông tin và nhấn **Đăng ký**.<br>4. Hệ thống kiểm tra tính hợp lệ của định dạng dữ liệu đầu vào.<br>5. Hệ thống kiểm tra tính duy nhất của địa chỉ Email trong cơ sở dữ liệu.<br>6. Hệ thống băm mật khẩu, gán vai trò `CUSTOMER` và lưu tài khoản mới.<br>7. Hệ thống cấp cặp Access/Refresh Token (`LoginResponse`), lưu phiên đăng nhập tại trình duyệt và điều hướng thẳng tới trang chủ (`/`). |
+| **Alternative Flow** | `3a.` GUEST chọn chuyển sang màn hình **Đăng nhập** nếu đã có tài khoản → Hệ thống điều hướng sang `AUTH-02`.<br>`3b.` GUEST chọn **Tiếp tục với Google** → Hệ thống thực hiện luồng `AUTH-07` và điều hướng thẳng tới trang chủ (`/`). |
 | **Exceptional Flow** | `4a.` Dữ liệu thiếu trường bắt buộc, sai định dạng email/số điện thoại hoặc mật khẩu dưới 8 ký tự → Hệ thống từ chối và hiển thị thông báo lỗi tương ứng tại từng trường.<br>`5a.` Địa chỉ Email đã được sử dụng bởi một tài khoản chưa xóa mềm → Hệ thống từ chối tạo tài khoản và báo lỗi trùng Email. |
 | **Priority** | 1 (Critical) |
 
@@ -123,8 +124,8 @@
 | **Pre-condition** | 1. Tài khoản người dùng đã tồn tại, chưa bị xóa mềm (`is_deleted = false`) và đang hoạt động (`is_active = true`). |
 | **Post-condition** | 1. Hệ thống sinh cặp JWT Access Token và Refresh Token hợp lệ.<br>2. Refresh Token được lưu vào bộ nhớ đệm (Whitelist) và danh sách quyền của người dùng được nạp vào bộ nhớ đệm phân quyền.<br>3. Người dùng được điều hướng vào phân khu giao diện tương ứng với vai trò (`CUSTOMER`, `STAFF`, `ADMIN`). |
 | **Basic Flow** | 1. Người dùng mở màn hình **Đăng nhập**.<br>2. Hệ thống hiển thị biểu mẫu đăng nhập gồm Email và Mật khẩu.<br>3. Người dùng nhập Email, Mật khẩu và gửi yêu cầu đăng nhập.<br>4. Hệ thống tra cứu tài khoản theo Email, kiểm tra trạng thái hoạt động và đối chiếu mật khẩu đã băm.<br>5. Hệ thống tạo Access Token, tạo Refresh Token, lưu Refresh Token vào bộ nhớ phiên và nạp danh sách quyền theo Role của người dùng.<br>6. Hệ thống trả về cặp Token cùng thông tin tóm tắt của người dùng và chuyển hướng tới màn hình phù hợp. |
-| **Alternative Flow** | `3a.` Người dùng chọn **Quên mật khẩu** → Hệ thống điều hướng sang `AUTH-04`. |
-| **Exceptional Flow** | `4a.` Email không tồn tại hoặc mật khẩu không khớp → Hệ thống từ chối đăng nhập và trả về thông báo sai thông tin xác thực.<br>`4b.` Tài khoản đang bị khóa (`is_active = false`) → Hệ thống từ chối đăng nhập và thông báo tài khoản đã bị vô hiệu hóa. |
+| **Alternative Flow** | `3a.` Người dùng chọn **Quên mật khẩu** → Hệ thống điều hướng sang `AUTH-04`.<br>`3b.` Người dùng chọn **Tiếp tục với Google** → Hệ thống thực hiện luồng `AUTH-07` (`POST /api/auth/google`). |
+| **Exceptional Flow** | `4a.` Email không tồn tại, tài khoản chỉ đăng nhập Google (`password_hash = null`) hoặc mật khẩu không khớp → Hệ thống từ chối đăng nhập và trả về thông báo sai thông tin xác thực.<br>`4b.` Tài khoản đang bị khóa (`is_active = false`) → Hệ thống từ chối đăng nhập và thông báo tài khoản đã bị vô hiệu hóa. |
 | **Priority** | 1 (Critical) |
 
 ---
@@ -193,6 +194,23 @@
 | **Basic Flow** | 1. Client gửi yêu cầu kèm `Authorization: Bearer <access_token>` tới hệ thống.<br>2. Bộ lọc bảo mật kiểm tra chữ ký số HS256 và thời hạn của Access Token.<br>3. Hệ thống kiểm tra định danh `jti` của Token không nằm trong danh sách thu hồi (Blacklist).<br>4. Hệ thống nạp danh sách Permission của người dùng từ bộ nhớ đệm phân quyền (hoặc truy vấn từ cơ sở dữ liệu nếu chưa có trong bộ nhớ đệm).<br>5. Hệ thống đối chiếu Permission của người dùng với quyền yêu cầu tại phương thức xử lý và cho phép thực thi. |
 | **Alternative Flow** | `2a.` Access Token hết hạn và Client gọi `/api/auth/refresh` kèm Refresh Token hợp lệ trong Whitelist → Hệ thống thu hồi Refresh Token cũ, cấp cặp Access/Refresh Token mới (Token Rotation) và tiếp tục phiên làm việc. |
 | **Exceptional Flow** | `2b.` Token thiếu, sai chữ ký, đã hết hạn hoặc đã nằm trong Blacklist → Hệ thống chặn yêu cầu và trả mã lỗi `1002 (UNAUTHENTICATED)` (HTTP 401).<br>`5a.` Người dùng đã xác thực nhưng không có Permission yêu cầu hoặc tài khoản vừa bị khóa → Hệ thống chặn yêu cầu và trả mã lỗi `1003 (ACCESS_DENIED)` (HTTP 403). |
+| **Priority** | 1 (Critical) |
+
+---
+
+#### `AUTH-07` — Google Sign-In / Sign-Up (Đăng nhập / Đăng ký bằng Google)
+
+| Hạng mục | Nội dung đặc tả |
+| :--- | :--- |
+| **UC ID** | `AUTH-07` |
+| **UC Name** | Google Sign-In / Sign-Up |
+| **Description** | Cho phép khách vãng lai hoặc người dùng hiện hữu đăng nhập/đăng ký nhanh bằng tài khoản Google thông qua Google Identity Services (GIS) và vào thẳng trang chủ (`/`). |
+| **Actor** | GUEST / CUSTOMER / STAFF / ADMIN |
+| **Pre-condition** | 1. Hệ thống đã cấu hình hợp lệ `GOOGLE_CLIENT_ID`.<br>2. Tài khoản Google của người dùng có địa chỉ email đã được xác minh (`email_verified = true`). |
+| **Post-condition** | 1. Nếu email chưa tồn tại: tài khoản mới được tạo với vai trò `CUSTOMER`, `auth_provider = 'GOOGLE'`, `password_hash = NULL`, `google_id = sub`.<br>2. Nếu email đã tồn tại (`LOCAL`): hệ thống tự động liên kết `google_id` và cập nhật `auth_provider = 'BOTH'`, giữ nguyên vai trò và dữ liệu cũ.<br>3. Hệ thống cấp cặp Access/Refresh Token (`LoginResponse`), lưu Refresh Token vào Redis Whitelist và điều hướng thẳng tới trang chủ (`/` hoặc `redirect`). |
+| **Basic Flow** | 1. Người dùng mở trang **Đăng nhập (`/login`)** hoặc **Đăng ký (`/register`)** và nhấn nút **Tiếp tục với Google**.<br>2. Frontend tải Google Identity Services (GIS), mở hộp thoại chọn tài khoản Google và nhận về `id_token` (JWT).<br>3. Frontend gửi `POST /api/auth/google` kèm `{ "id_token": "..." }` tới Backend.<br>4. Backend xác thực chữ ký RS256 của `id_token` qua Google JWKS (`https://www.googleapis.com/oauth2/v3/certs`), kiểm tra `iss`, `aud` khớp `GOOGLE_CLIENT_ID`, `exp` và `email_verified = true`.<br>5. Backend tra cứu người dùng theo `google_id` hoặc `email` (`is_deleted = false`): tạo mới tài khoản `CUSTOMER` nếu chưa có hoặc liên kết `google_id` nếu đã có tài khoản cùng email.<br>6. Backend sinh cặp Access/Refresh Token nội bộ (Slim JWT + Redis Whitelist) và trả về `ApiResponse<LoginResponse>`.<br>7. Frontend lưu phiên đăng nhập vào `TokenService` & Signals, rồi chuyển thẳng người dùng về trang chủ (`/` hoặc `redirect`). |
+| **Alternative Flow** | `5a.` Email đã tồn tại dưới dạng tài khoản `LOCAL` (`password_hash != null`) → Hệ thống giữ nguyên mật khẩu/vai trò cũ, gắn `google_id` và chuyển `auth_provider = 'BOTH'` để người dùng đăng nhập được bằng cả 2 cách. |
+| **Exceptional Flow** | `4a.` `id_token` giả mạo, hết hạn, sai `aud` hoặc `email_verified = false` → Hệ thống từ chối và trả mã lỗi `1002 (UNAUTHENTICATED)`.<br>`5b.` Tài khoản tìm thấy đang bị vô hiệu hóa (`is_active = false`) → Hệ thống từ chối và trả mã lỗi `1008 (ACCOUNT_INACTIVE)`. |
 | **Priority** | 1 (Critical) |
 
 ---
