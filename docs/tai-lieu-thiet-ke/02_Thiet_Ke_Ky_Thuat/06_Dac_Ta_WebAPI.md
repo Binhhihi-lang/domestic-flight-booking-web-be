@@ -73,8 +73,9 @@
 
 | Endpoint | HTTP Method | Tên Chức năng API | Quyền hạn (Auth / Permission) |
 | :--- | :---: | :--- | :--- |
-| `/api/auth/register` | `POST` | Đăng ký tài khoản khách hàng (`CUSTOMER`) mới | Public (`REGISTER`) |
+| `/api/auth/register` | `POST` | Đăng ký tài khoản `CUSTOMER` mới và cấp ngay cặp Access/Refresh Token (`LoginResponse`) để vào thẳng trang chủ | Public (`REGISTER`) |
 | `/api/auth/login` | `POST` | Đăng nhập, cấp cặp Access Token & Refresh Token | Public (`LOGIN`) |
+| `/api/auth/google` | `POST` | Đăng nhập hoặc tự động đăng ký bằng Google ID Token (`{ id_token }`), trả `LoginResponse` | Public (`GOOGLE_AUTH`) |
 | `/api/auth/logout` | `POST` | Đăng xuất, thu hồi Access Token & xóa Refresh Token | `LOGOUT` |
 | `/api/auth/refresh` | `POST` | Làm mới cặp Access/Refresh Token (Token Rotation) | Public (kiểm tra Refresh Token Whitelist) |
 | `/api/auth/password-reset/request` | `POST` | Yêu cầu đặt lại mật khẩu qua Email | Public (`PASSWORD_RESET`) |

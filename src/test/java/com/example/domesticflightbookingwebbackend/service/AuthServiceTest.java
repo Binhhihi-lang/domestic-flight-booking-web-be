@@ -1,11 +1,16 @@
 package com.example.domesticflightbookingwebbackend.service;
 
+import com.example.domesticflightbookingwebbackend.dto.request.auth.ChangePasswordRequest;
+import com.example.domesticflightbookingwebbackend.dto.request.auth.GoogleLoginRequest;
+import com.example.domesticflightbookingwebbackend.dto.request.auth.LoginRequest;
+import com.example.domesticflightbookingwebbackend.dto.request.auth.RegisterRequest;
 import com.example.domesticflightbookingwebbackend.dto.response.auth.LoginResponse;
 import com.example.domesticflightbookingwebbackend.entity.Permission;
 import com.example.domesticflightbookingwebbackend.entity.Role;
 import com.example.domesticflightbookingwebbackend.entity.User;
 import com.example.domesticflightbookingwebbackend.entity.redis.RefreshToken;
 import com.example.domesticflightbookingwebbackend.exception.AppException;
+import com.example.domesticflightbookingwebbackend.exception.BusinessException;
 import com.example.domesticflightbookingwebbackend.exception.ErrorCode;
 import com.example.domesticflightbookingwebbackend.mapper.UserMapper;
 import com.example.domesticflightbookingwebbackend.repository.RoleRepository;
@@ -13,6 +18,8 @@ import com.example.domesticflightbookingwebbackend.repository.UserRepository;
 import com.example.domesticflightbookingwebbackend.repository.redis.InvalidatedTokenRepository;
 import com.example.domesticflightbookingwebbackend.repository.redis.PasswordResetTokenRepository;
 import com.example.domesticflightbookingwebbackend.repository.redis.RefreshTokenRepository;
+import com.example.domesticflightbookingwebbackend.security.GoogleTokenVerifier;
+import com.example.domesticflightbookingwebbackend.security.GoogleUserInfo;
 import com.example.domesticflightbookingwebbackend.security.JwtService;
 import com.example.domesticflightbookingwebbackend.security.UserDetailsServiceImpl;
 import com.example.domesticflightbookingwebbackend.service.mail.MailService;
@@ -47,6 +54,7 @@ class AuthServiceTest {
     private RefreshTokenRepository refreshTokenRepository;
     private PasswordResetTokenRepository passwordResetTokenRepository;
     private MailService mailService;
+    private GoogleTokenVerifier googleTokenVerifier;
     private AuthService authService;
 
     @BeforeEach
@@ -61,6 +69,7 @@ class AuthServiceTest {
         refreshTokenRepository = mock(RefreshTokenRepository.class);
         passwordResetTokenRepository = mock(PasswordResetTokenRepository.class);
         mailService = mock(MailService.class);
+        googleTokenVerifier = mock(GoogleTokenVerifier.class);
 
         authService = new AuthService(
                 userRepository,
@@ -72,7 +81,8 @@ class AuthServiceTest {
                 invalidatedTokenRepository,
                 refreshTokenRepository,
                 passwordResetTokenRepository,
-                mailService);
+                mailService,
+                googleTokenVerifier);
     }
 
     @Test
@@ -147,13 +157,132 @@ class AuthServiceTest {
                 .isEqualTo(ErrorCode.ACCOUNT_INACTIVE);
     }
 
-    private User activeCustomer(Long id) {
+    @Test
+    void register_hopLe_traVeLoginResponseVaLuuRefreshToken() {
+        Role customerRole = customerRole();
+        when(userRepository.existsByEmailAndIsDeletedFalse("newuser@vinafly.vn")).thenReturn(false);
+        when(roleRepository.findByName("CUSTOMER")).thenReturn(Optional.of(customerRole));
+        when(passwordEncoder.encode("Secret@123")).thenReturn("hashed-pw");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(99L);
+            return u;
+        });
+        when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        LoginResponse res = authService.register(new RegisterRequest(
+                "NewUser@VinaFly.vn", "Secret@123", "  Nguyễn Văn Mới  ", "0901234567"));
+
+        assertThat(res.accessToken()).isNotBlank();
+        assertThat(res.refreshToken()).isNotBlank();
+        assertThat(res.user().email()).isEqualTo("newuser@vinafly.vn");
+        assertThat(res.user().roles()).containsExactly("CUSTOMER");
+        verify(refreshTokenRepository).save(any(RefreshToken.class));
+    }
+
+    @Test
+    void loginWithGoogle_taiKhoanMoi_taoCustomerVaCapSession() {
+        Role customerRole = customerRole();
+        when(googleTokenVerifier.verify("valid-id-token")).thenReturn(
+                new GoogleUserInfo("g-sub-123", "GoogleUser@Gmail.com", true, "Lê Thị Google", "https://img/a.png"));
+        when(userRepository.findByGoogleIdAndIsDeletedFalse("g-sub-123")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailAndIsDeletedFalse("googleuser@gmail.com")).thenReturn(Optional.empty());
+        when(roleRepository.findByName("CUSTOMER")).thenReturn(Optional.of(customerRole));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(101L);
+            return u;
+        });
+        when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        LoginResponse res = authService.loginWithGoogle(new GoogleLoginRequest("valid-id-token"));
+
+        assertThat(res.accessToken()).isNotBlank();
+        assertThat(res.user().id()).isEqualTo(101L);
+        assertThat(res.user().email()).isEqualTo("googleuser@gmail.com");
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        assertThat(userCaptor.getValue().getGoogleId()).isEqualTo("g-sub-123");
+        assertThat(userCaptor.getValue().getAuthProvider()).isEqualTo("GOOGLE");
+        assertThat(userCaptor.getValue().getPasswordHash()).isNull();
+    }
+
+    @Test
+    void loginWithGoogle_trungEmailLocal_tuDongLienKetGoogleIdVaDoiProviderBoth() {
+        User existing = activeCustomer(55L);
+        existing.setPasswordHash("bcrypt-hash");
+        existing.setAuthProvider("LOCAL");
+
+        when(googleTokenVerifier.verify("valid-id-token")).thenReturn(
+                new GoogleUserInfo("g-sub-55", "khach@vinafly.vn", true, "Nguyễn Minh Anh", "https://img/b.png"));
+        when(userRepository.findByGoogleIdAndIsDeletedFalse("g-sub-55")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailAndIsDeletedFalse("khach@vinafly.vn")).thenReturn(Optional.of(existing));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        LoginResponse res = authService.loginWithGoogle(new GoogleLoginRequest("valid-id-token"));
+
+        assertThat(res.user().id()).isEqualTo(55L);
+        assertThat(existing.getGoogleId()).isEqualTo("g-sub-55");
+        assertThat(existing.getAuthProvider()).isEqualTo("BOTH");
+        assertThat(existing.getAvatarUrl()).isEqualTo("https://img/b.png");
+    }
+
+    @Test
+    void loginWithGoogle_taiKhoanBiKhoa_nemAccountInactive() {
+        User locked = activeCustomer(77L);
+        locked.setIsActive(false);
+        locked.setGoogleId("g-sub-77");
+
+        when(googleTokenVerifier.verify("valid-id-token")).thenReturn(
+                new GoogleUserInfo("g-sub-77", "khach@vinafly.vn", true, "Khách", null));
+        when(userRepository.findByGoogleIdAndIsDeletedFalse("g-sub-77")).thenReturn(Optional.of(locked));
+
+        assertThatThrownBy(() -> authService.loginWithGoogle(new GoogleLoginRequest("valid-id-token")))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ACCOUNT_INACTIVE);
+    }
+
+    @Test
+    void login_taiKhoanGoogleChuaCoMatKhau_nemInvalidCredentialsKhongNpe() {
+        User googleOnly = activeCustomer(88L);
+        googleOnly.setPasswordHash(null);
+        googleOnly.setAuthProvider("GOOGLE");
+
+        when(userRepository.findByEmailAndIsDeletedFalse("khach@vinafly.vn")).thenReturn(Optional.of(googleOnly));
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("khach@vinafly.vn", "AnyPass@123")))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+    }
+
+    @Test
+    void changePassword_taiKhoanGoogleChuaCoMatKhau_nemBusinessException() {
+        User googleOnly = activeCustomer(88L);
+        googleOnly.setPasswordHash(null);
+        googleOnly.setAuthProvider("GOOGLE");
+
+        when(userRepository.findById(88L)).thenReturn(Optional.of(googleOnly));
+
+        assertThatThrownBy(() -> authService.changePassword(88L, new ChangePasswordRequest("old", "NewPass@123")))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    private Role customerRole() {
         Permission perm = new Permission();
         perm.setPermissionKey("BOOKING_READ_SELF");
 
         Role role = new Role();
         role.setName("CUSTOMER");
         role.setPermissions(Set.of(perm));
+        return role;
+    }
+
+    private User activeCustomer(Long id) {
+        Role role = customerRole();
 
         User u = new User();
         u.setId(id);

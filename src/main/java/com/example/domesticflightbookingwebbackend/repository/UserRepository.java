@@ -14,6 +14,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     Optional<User> findByEmailAndIsDeletedFalse(String email);
 
+    Optional<User> findByGoogleIdAndIsDeletedFalse(String googleId);
+
     boolean existsByEmailAndIsDeletedFalse(String email);
 
     /** Nạp kèm role để dùng được ngoài transaction (vd. listener gửi email chạy async sau commit). */

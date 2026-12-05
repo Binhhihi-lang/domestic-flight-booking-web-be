@@ -36,7 +36,9 @@
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGINT` | `PK, IDENTITY` | Khóa chính định danh người dùng |
 | `email` | `VARCHAR(255)` | `NOT NULL, UNIQUE (WHERE is_deleted = false)` | Địa chỉ Email dùng để đăng nhập |
-| `password_hash` | `VARCHAR(255)` | `NOT NULL` | Mật khẩu đã băm bằng thuật toán BCrypt |
+| `password_hash` | `VARCHAR(255)` | `NULL` | Mật khẩu đã băm bằng thuật toán BCrypt (`NULL` nếu đăng ký qua Google) |
+| `google_id` | `VARCHAR(255)` | `NULL, UNIQUE (WHERE google_id IS NOT NULL AND is_deleted = false)` | Định danh `sub` duy nhất từ tài khoản Google OAuth2 |
+| `auth_provider` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'LOCAL'` | Phương thức xác thực: `LOCAL`, `GOOGLE` hoặc `BOTH` |
 | `full_name` | `VARCHAR(150)` | `NOT NULL` | Họ và tên người dùng |
 | `phone` | `VARCHAR(20)` | `NULL` | Số điện thoại liên hệ |
 | `avatar_url` | `TEXT` | `NULL` | Đường dẫn ảnh đại diện lưu trên Cloudinary |
