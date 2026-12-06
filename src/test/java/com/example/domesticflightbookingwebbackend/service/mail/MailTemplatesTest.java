@@ -88,8 +88,24 @@ class MailTemplatesTest {
         assertThat(html)
                 .contains("https://vinafly.vn/forgot-password?token=abc123")
                 .contains("22:00 29/11/2026")
-                .contains("Nguyễn Văn A")
+                .contains("Xin chào <strong style=\"color:#03121a;\">Nguyễn Văn A</strong>,")
                 .contains("Đặt lại mật khẩu mới");
+        assertThat(html).doesNotContain("&lt;strong");
+    }
+
+    @Test
+    void passwordResetHtml_chongXssTrongTenKhachHang() {
+        String html = MailTemplates.passwordResetHtml(
+                "VinaFly",
+                "",
+                new MailMessage("khach@vinafly.vn", "<script>alert(1)</script>",
+                        "https://datvemaybaynd.me/forgot-password?token=abc",
+                        Instant.parse("2026-11-29T15:00:00Z")),
+                "22:00 29/11/2026");
+
+        assertThat(html)
+                .contains("<strong style=\"color:#03121a;\">&lt;script&gt;alert(1)&lt;/script&gt;</strong>")
+                .doesNotContain("<script>alert(1)</script>");
     }
 
     @Test

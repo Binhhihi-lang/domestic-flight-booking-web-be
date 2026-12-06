@@ -2,13 +2,13 @@ package com.example.domesticflightbookingwebbackend.controller;
 
 import com.example.domesticflightbookingwebbackend.common.ApiResponse;
 import com.example.domesticflightbookingwebbackend.dto.request.auth.ChangePasswordRequest;
+import com.example.domesticflightbookingwebbackend.dto.request.auth.GoogleLoginRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.auth.LoginRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.auth.PasswordResetConfirmRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.auth.PasswordResetRequest;
 import com.example.domesticflightbookingwebbackend.dto.request.auth.RegisterRequest;
 import com.example.domesticflightbookingwebbackend.dto.response.auth.LoginResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.auth.PasswordResetResponse;
-import com.example.domesticflightbookingwebbackend.dto.response.auth.UserResponse;
 import com.example.domesticflightbookingwebbackend.security.SecurityUtils;
 import com.example.domesticflightbookingwebbackend.service.AuthService;
 import jakarta.validation.Valid;
@@ -36,7 +36,7 @@ public class AuthController {
     private boolean exposeResetToken;
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<UserResponse>> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<ApiResponse<LoginResponse>> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Đăng ký thành công", authService.register(request)));
     }
@@ -44,6 +44,11 @@ public class AuthController {
     @PostMapping("/login")
     public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return ApiResponse.success(authService.login(request));
+    }
+
+    @PostMapping("/google")
+    public ApiResponse<LoginResponse> loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request) {
+        return ApiResponse.success("Đăng nhập Google thành công", authService.loginWithGoogle(request));
     }
 
     @PostMapping("/logout")

@@ -141,7 +141,7 @@ final class MailTemplates {
                 COLOR_INK, FONT,
                 COLOR_MUTED,
                 COLOR_INK, escapeHtml(message.to()),
-                COLOR_MUTED, escapeHtml(greeting),
+                COLOR_MUTED, greeting, // greeting đã được escape ở trên, không escape lần 2
                 COLOR_MUTED, COLOR_INK, escapeHtml(appName),
                 COLOR_BRAND,
                 safeLink, FONT,
