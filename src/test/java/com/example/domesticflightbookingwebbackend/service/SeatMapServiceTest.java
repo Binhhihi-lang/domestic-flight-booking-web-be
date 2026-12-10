@@ -13,6 +13,7 @@ import com.example.domesticflightbookingwebbackend.repository.AircraftSeatReposi
 import com.example.domesticflightbookingwebbackend.repository.FlightSeatRepository;
 import com.example.domesticflightbookingwebbackend.repository.SeatTypeRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** Test 4 ràng buộc của sơ đồ ghế (mục 2.6 API v0.2, DB v0.4 mục 5.7). */
+@DisplayName("SeatMapService — Lưu sơ đồ ghế máy bay và kiểm tra 4 ràng buộc")
 class SeatMapServiceTest {
 
     private AircraftRepository aircraftRepository;
@@ -71,7 +73,8 @@ class SeatMapServiceTest {
     }
 
     @Test
-    void tongGheKhacCapacity_nem1006() {
+    @DisplayName("saveSeatMap: tổng số ghế khác sức chứa máy bay bị từ chối (1006)")
+    void saveSeatMap_tongGheKhacCapacity_nem1006() {
         when(aircraftRepository.findById(1L)).thenReturn(Optional.of(aircraft(4)));
 
         SeatMapRequest req = new SeatMapRequest(List.of(item(1, "A", 3L)));   // 1 ghế ≠ 4
@@ -83,7 +86,8 @@ class SeatMapServiceTest {
     }
 
     @Test
-    void trungViTriGhe_nem1006() {
+    @DisplayName("saveSeatMap: phát hiện trùng vị trí hàng-cột trong sơ đồ ghế (1006)")
+    void saveSeatMap_trungViTriGhe_nem1006() {
         when(aircraftRepository.findById(1L)).thenReturn(Optional.of(aircraft(2)));
 
         SeatMapRequest req = new SeatMapRequest(List.of(
@@ -95,7 +99,8 @@ class SeatMapServiceTest {
     }
 
     @Test
-    void mayBayDaKhaiThac_nem1006() {
+    @DisplayName("saveSeatMap: chặn chỉnh sửa sơ đồ ghế khi máy bay đã có chuyến khai thác (1006)")
+    void saveSeatMap_mayBayDaKhaiThac_nem1006() {
         when(aircraftRepository.findById(1L)).thenReturn(Optional.of(aircraft(1)));
         when(flightSeatRepository.existsByFlightAircraftId(1L)).thenReturn(true);
 
@@ -107,7 +112,8 @@ class SeatMapServiceTest {
     }
 
     @Test
-    void seatTypeKhongTonTai_nem1004() {
+    @DisplayName("saveSeatMap: ném ResourceNotFoundException (1004) khi loại ghế không tồn tại")
+    void saveSeatMap_seatTypeKhongTonTai_nem1004() {
         when(aircraftRepository.findById(1L)).thenReturn(Optional.of(aircraft(1)));
         when(flightSeatRepository.existsByFlightAircraftId(1L)).thenReturn(false);
         when(seatTypeRepository.findById(99L)).thenReturn(Optional.empty());
@@ -119,7 +125,8 @@ class SeatMapServiceTest {
     }
 
     @Test
-    void seatTypeDaTat_nem1006() {
+    @DisplayName("saveSeatMap: chặn gắn loại ghế đã bị vô hiệu hóa (1006)")
+    void saveSeatMap_seatTypeDaTat_nem1006() {
         when(aircraftRepository.findById(1L)).thenReturn(Optional.of(aircraft(1)));
         when(flightSeatRepository.existsByFlightAircraftId(1L)).thenReturn(false);
         when(seatTypeRepository.findById(3L)).thenReturn(Optional.of(seatType(false)));
@@ -132,7 +139,8 @@ class SeatMapServiceTest {
     }
 
     @Test
-    void hopLe_traConfiguredSeatsDung() {
+    @DisplayName("saveSeatMap: sơ đồ ghế hợp lệ chuẩn hóa chữ cái cột in hoa và trả về configuredSeats đúng")
+    void saveSeatMap_duLieuHopLe_chuanHoaCotVaTraConfiguredSeatsDung() {
         when(aircraftRepository.findById(1L)).thenReturn(Optional.of(aircraft(2)));
         when(flightSeatRepository.existsByFlightAircraftId(1L)).thenReturn(false);
         when(seatTypeRepository.findById(3L)).thenReturn(Optional.of(seatType(true)));
@@ -150,7 +158,8 @@ class SeatMapServiceTest {
     }
 
     @Test
-    void thieuTruongBatBuoc_nem1001() {
+    @DisplayName("saveSeatMap: thiếu trường bắt buộc (row/column) ném lỗi validation 1001")
+    void saveSeatMap_thieuTruongBatBuoc_nem1001() {
         when(aircraftRepository.findById(1L)).thenReturn(Optional.of(aircraft(1)));
 
         SeatMapRequest req = new SeatMapRequest(List.of(item(null, "A", 3L)));

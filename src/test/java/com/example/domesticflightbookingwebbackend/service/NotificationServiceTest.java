@@ -15,6 +15,7 @@ import com.example.domesticflightbookingwebbackend.repository.NotificationReposi
 import com.example.domesticflightbookingwebbackend.repository.UserRepository;
 import com.example.domesticflightbookingwebbackend.repository.UserVoucherRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("NotificationService — Thông báo in-app, chống trùng dedupeKey, IDOR và xóa log 90 ngày")
 class NotificationServiceTest {
 
     private NotificationRepository notificationRepository;
@@ -58,6 +60,7 @@ class NotificationServiceTest {
     }
 
     @Test
+    @DisplayName("notify: lưu thông báo mới khi dedupeKey chưa tồn tại")
     void notify_chuaCoDedupeKey_luuThongBaoMoi() {
         User u = user(1L);
         when(notificationRepository.existsByUserIdAndDedupeKey(1L, "booking:1049:confirmed")).thenReturn(false);
@@ -75,6 +78,7 @@ class NotificationServiceTest {
     }
 
     @Test
+    @DisplayName("notify: bỏ qua không phát trùng khi dedupeKey đã tồn tại")
     void notify_trungDedupeKey_boQuaKhongPhatTrung() {
         when(notificationRepository.existsByUserIdAndDedupeKey(1L, "booking:1049:confirmed")).thenReturn(true);
 
@@ -90,6 +94,7 @@ class NotificationServiceTest {
     }
 
     @Test
+    @DisplayName("markAsRead: chủ sở hữu đánh dấu đã đọc thông báo thành công")
     void markAsRead_dungChuSoHuu_danhDauDaDoc() {
         User u = user(1L);
         Notification n = new Notification();
@@ -107,6 +112,7 @@ class NotificationServiceTest {
     }
 
     @Test
+    @DisplayName("markAsRead: chặn người khác đánh dấu đã đọc thông báo (chống IDOR — 1003)")
     void markAsRead_khacChuSoHuu_nem1003ChongIdor() {
         User u = user(2L);
         Notification n = new Notification();
@@ -122,7 +128,8 @@ class NotificationServiceTest {
     }
 
     @Test
-    void listSelf_hoTroPage0VaLocUnread() {
+    @DisplayName("listSelf: hỗ trợ chuẩn hóa page=0 và lọc theo thông báo chưa đọc")
+    void listSelf_page0VaLocChuaDoc_traVeDanhSachDung() {
         Notification n = new Notification();
         n.setId(10L);
         n.setType(NotificationType.ETICKET_ISSUED);
@@ -143,7 +150,8 @@ class NotificationServiceTest {
     }
 
     @Test
-    void scanAndNotifyExpiringItems_chiGuiThongBaoChoChuDonDatVe() {
+    @DisplayName("scanAndNotifyExpiringItems: chỉ gửi thông báo sắp hết hạn giữ chỗ cho đúng chủ đơn")
+    void scanAndNotifyExpiringItems_donSapHetHan_chiGuiChoChuDon() {
         User customer = user(1L);
         User admin = user(2L);
         Booking booking = new Booking();
@@ -170,7 +178,8 @@ class NotificationServiceTest {
     }
 
     @Test
-    void purgeOlderThan90Days_goiXoaCung() {
+    @DisplayName("purgeOlderThan90Days: gọi xóa cứng các thông báo quá 90 ngày")
+    void purgeOlderThan90Days_qua90Ngay_goiXoaCung() {
         when(notificationRepository.deleteOlderThan(any(LocalDateTime.class))).thenReturn(12);
 
         int deleted = service.purgeOlderThan90Days();

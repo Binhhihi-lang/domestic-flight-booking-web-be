@@ -26,6 +26,7 @@ import com.example.domesticflightbookingwebbackend.repository.PromotionScopeRepo
 import com.example.domesticflightbookingwebbackend.repository.VoucherExcludedFlightRepository;
 import com.example.domesticflightbookingwebbackend.repository.VoucherScopeRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -38,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@DisplayName("PricingService — Tính giá khuyến mãi tốt nhất, áp dụng voucher và tổng tiền 4 bước")
 class PricingServiceTest {
 
     private FlightFareRepository flightFareRepository;
@@ -72,7 +74,8 @@ class PricingServiceTest {
     }
 
     @Test
-    void priceSegmentWithBestPromotion_chonPromotionGiamNhieuNhatVaBoQuaInfant() {
+    @DisplayName("priceSegmentWithBestPromotion: chọn khuyến mãi giảm nhiều nhất trên Adult+Child và bỏ qua Infant")
+    void priceSegmentWithBestPromotion_nhieuKhuyenMai_chonGiamNhieuNhatBoQuaInfant() {
         Flight flight = flight(10L, 1L);
         FareClass fc = fareClass(2L, SeatClass.ECONOMY);
         FlightFare fare = new FlightFare();
@@ -120,7 +123,8 @@ class PricingServiceTest {
     }
 
     @Test
-    void applyVoucher_tinhTrenPhanAdultChildSauKhuyenMai_khongGiamInfant() {
+    @DisplayName("applyVoucher: tính giảm voucher trên phần Adult+Child sau khuyến mãi, không áp lên vé Infant")
+    void applyVoucher_voucherPhanTram_tinhTrenAdultChildSauKhuyenMai() {
         Flight flight = flight(10L, 1L);
         FareClass fc = fareClass(2L, SeatClass.ECONOMY);
         FlightFare fare = new FlightFare();
@@ -175,6 +179,7 @@ class PricingServiceTest {
     }
 
     @Test
+    @DisplayName("applyVoucher: ném BusinessException (1006) khi tổng tiền chưa đạt giá trị đơn tối thiểu")
     void applyVoucher_chuaDatMinOrderAmount_nem1006() {
         Flight flight = flight(10L, 1L);
         FareClass fc = fareClass(2L, SeatClass.ECONOMY);
@@ -222,7 +227,8 @@ class PricingServiceTest {
     }
 
     @Test
-    void computeTotal_congPhuThuGheVaHanhLyKhongBiGiam() {
+    @DisplayName("computeTotal: cộng phụ thu ghế và hành lý sau giảm giá khuyến mãi và voucher")
+    void computeTotal_coPhuThuVaHanhLy_tinhDungTongTien() {
         Booking b = new Booking();
         b.setFareAmount(new BigDecimal("2580000"));
         b.setPromotionDiscountAmount(new BigDecimal("300000"));

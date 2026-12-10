@@ -1,6 +1,7 @@
 package com.example.domesticflightbookingwebbackend.service.mail;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@DisplayName("BrevoMailService — Gửi email đặt lại mật khẩu và xác nhận vé qua Brevo v3")
 class BrevoMailServiceTest {
 
     private RecordingRequestFactory requestFactory;
@@ -40,7 +42,8 @@ class BrevoMailServiceTest {
     }
 
     @Test
-    void sendPasswordReset_khiMailDisabledHoacThieuKey_khongGoiHttp() {
+    @DisplayName("sendPasswordReset: không gọi HTTP khi dịch vụ mail bị tắt hoặc thiếu khóa")
+    void sendPasswordReset_mailDisabledHoacThieuKey_khongGoiHttp() {
         BrevoMailService disabledService = new BrevoMailService(
                 restClient,
                 false,
@@ -61,7 +64,8 @@ class BrevoMailServiceTest {
     }
 
     @Test
-    void sendPasswordReset_khiCauHinhDayDu_goiBrevoV3VoiHeaderApiKeyVaPayloadChuan() {
+    @DisplayName("sendPasswordReset: gửi đúng header api-key và payload HTML/text tới Brevo v3")
+    void sendPasswordReset_cauHinhDayDu_goiBrevoV3VoiHeaderVaPayloadChuan() {
         BrevoMailService service = new BrevoMailService(
                 restClient,
                 true,
@@ -98,7 +102,8 @@ class BrevoMailServiceTest {
     }
 
     @Test
-    void sendPasswordReset_khiBrevoTraLoi401_nemRestClientResponseException() {
+    @DisplayName("sendPasswordReset: ném RestClientResponseException khi Brevo trả lỗi 401 Unauthorized")
+    void sendPasswordReset_brevoTra401_nemRestClientResponseException() {
         requestFactory.responseStatus = HttpStatus.UNAUTHORIZED;
         requestFactory.responseBody = "{\"code\":\"unauthorized\",\"message\":\"Key not found\"}";
 
@@ -122,7 +127,8 @@ class BrevoMailServiceTest {
     }
 
     @Test
-    void sendBookingConfirmation_khiCauHinhDayDu_guiMaPnrVaDanhSachVeDienTu() {
+    @DisplayName("sendBookingConfirmation: gửi email xác nhận kèm mã đặt chỗ PNR và danh sách vé điện tử")
+    void sendBookingConfirmation_cauHinhDayDu_guiMaPnrVaDanhSachVe() {
         BrevoMailService service = new BrevoMailService(
                 restClient,
                 true,
@@ -152,7 +158,8 @@ class BrevoMailServiceTest {
     }
 
     @Test
-    void sendBookingConfirmation_khiBrevoLoi_khongNemException() {
+    @DisplayName("sendBookingConfirmation: nuốt lỗi HTTP từ Brevo để không làm hỏng giao dịch xuất vé")
+    void sendBookingConfirmation_brevoTraLoiHttp_khongNemException() {
         requestFactory.responseStatus = HttpStatus.BAD_REQUEST;
         requestFactory.responseBody = "{\"code\":\"invalid_parameter\",\"message\":\"Sender is invalid\"}";
 

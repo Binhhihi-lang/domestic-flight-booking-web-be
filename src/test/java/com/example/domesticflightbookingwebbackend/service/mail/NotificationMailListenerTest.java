@@ -6,6 +6,7 @@ import com.example.domesticflightbookingwebbackend.entity.User;
 import com.example.domesticflightbookingwebbackend.repository.UserRepository;
 import com.example.domesticflightbookingwebbackend.service.notification.NotificationCreatedEvent;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -19,6 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+@DisplayName("NotificationMailListener — Lắng nghe sự kiện thông báo để gửi email đúng đối tượng và allowlist")
 class NotificationMailListenerTest {
 
     private static final String EVENTS =
@@ -41,7 +43,8 @@ class NotificationMailListenerTest {
     }
 
     @Test
-    void khachHang_suKienDuocBat_guiMailVoiLinkTuyetDoi() {
+    @DisplayName("onNotificationCreated: gửi email kèm link tuyệt đối cho khách hàng khi sự kiện nằm trong cấu hình")
+    void onNotificationCreated_khachHangVaSuKienDuocBat_guiMailVoiLinkTuyetDoi() {
         when(userRepository.findWithRoleById(7L)).thenReturn(Optional.of(user(7L, "CUSTOMER")));
 
         listener.onNotificationCreated(new NotificationCreatedEvent(
@@ -61,7 +64,8 @@ class NotificationMailListenerTest {
     }
 
     @Test
-    void suKienChuyenBay_dungNhomMauFlight() {
+    @DisplayName("onNotificationCreated: sự kiện chuyến bay gắn loại FLIGHT và nút Xem chuyến bay")
+    void onNotificationCreated_suKienChuyenBay_dungNhomMauFlight() {
         when(userRepository.findWithRoleById(7L)).thenReturn(Optional.of(user(7L, "CUSTOMER")));
 
         listener.onNotificationCreated(new NotificationCreatedEvent(
@@ -77,7 +81,8 @@ class NotificationMailListenerTest {
     }
 
     @Test
-    void staffVaAdmin_khongNhanMail() {
+    @DisplayName("onNotificationCreated: không gửi email thông báo sự kiện sang tài khoản STAFF hoặc ADMIN")
+    void onNotificationCreated_taiKhoanStaffHoacAdmin_khongGuiMail() {
         when(userRepository.findWithRoleById(9L)).thenReturn(Optional.of(user(9L, "STAFF")));
 
         listener.onNotificationCreated(new NotificationCreatedEvent(
@@ -88,7 +93,8 @@ class NotificationMailListenerTest {
     }
 
     @Test
-    void suKienNgoaiAllowlist_khongGui() {
+    @DisplayName("onNotificationCreated: bỏ qua sự kiện không nằm trong danh sách allowlist configuredEvents")
+    void onNotificationCreated_suKienNgoaiAllowlist_khongGuiMail() {
         ReflectionTestUtils.setField(listener, "configuredEvents", "BOOKING_CANCELLED");
         when(userRepository.findWithRoleById(7L)).thenReturn(Optional.of(user(7L, "CUSTOMER")));
 
@@ -99,7 +105,8 @@ class NotificationMailListenerTest {
     }
 
     @Test
-    void suKienChiInApp_khongGui() {
+    @DisplayName("onNotificationCreated: không gửi email cho các sự kiện chỉ hiển thị in-app")
+    void onNotificationCreated_suKienChiInApp_khongGuiMail() {
         // BOOKING_PAYMENT_EXPIRING và BOOKING_EXPIRED cố ý không nằm trong SUPPORTED.
         ReflectionTestUtils.setField(listener, "configuredEvents",
                 EVENTS + ",BOOKING_EXPIRED,BOOKING_PAYMENT_EXPIRING,BOOKING_CONFIRMED");
@@ -116,7 +123,8 @@ class NotificationMailListenerTest {
     }
 
     @Test
-    void mailTat_khongGui() {
+    @DisplayName("onNotificationCreated: bỏ qua gửi email khi cờ mailEnabled đang tắt")
+    void onNotificationCreated_coMailTat_khongGuiMail() {
         ReflectionTestUtils.setField(listener, "mailEnabled", false);
         listener.onNotificationCreated(new NotificationCreatedEvent(
                 7L, NotificationType.BOOKING_CANCELLED, "Huỷ", "...", "/x"));
@@ -125,7 +133,8 @@ class NotificationMailListenerTest {
     }
 
     @Test
-    void userDaXoa_khongGui() {
+    @DisplayName("onNotificationCreated: không gửi email cho tài khoản người dùng đã bị xóa mềm")
+    void onNotificationCreated_userDaXoaMem_khongGuiMail() {
         User deleted = user(7L, "CUSTOMER");
         deleted.setIsDeleted(true);
         when(userRepository.findWithRoleById(7L)).thenReturn(Optional.of(deleted));

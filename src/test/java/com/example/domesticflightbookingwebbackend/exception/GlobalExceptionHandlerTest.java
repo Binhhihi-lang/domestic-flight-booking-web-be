@@ -1,6 +1,7 @@
 package com.example.domesticflightbookingwebbackend.exception;
 
 import com.example.domesticflightbookingwebbackend.common.ApiResponse;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
@@ -15,12 +16,14 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@DisplayName("GlobalExceptionHandler — Chuẩn hóa mã lỗi HTTP và mã nghiệp vụ ApiResponse")
 class GlobalExceptionHandlerTest {
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
     @Test
-    void businessException_traMa1006VaHttp409() {
+    @DisplayName("handleAppException: BusinessException trả về HTTP 409 Conflict và mã lỗi 1006")
+    void handleAppException_businessException_traMa1006VaHttp409() {
         BusinessException ex = new BusinessException("Ngày kết thúc phải sau ngày bắt đầu");
 
         ResponseEntity<ApiResponse<Void>> response = handler.handleAppException(ex);
@@ -33,7 +36,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void resourceNotFound_traMa1004VaHttp404() {
+    @DisplayName("handleAppException: ResourceNotFoundException trả về HTTP 404 Not Found và mã lỗi 1004")
+    void handleAppException_resourceNotFound_traMa1004VaHttp404() {
         ResourceNotFoundException ex = new ResourceNotFoundException("Hãng bay không tồn tại");
 
         ResponseEntity<ApiResponse<Void>> response = handler.handleAppException(ex);
@@ -43,7 +47,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void duplicateResource_traMa1005VaHttp409() {
+    @DisplayName("handleAppException: DuplicateResourceException trả về HTTP 409 Conflict và mã lỗi 1005")
+    void handleAppException_duplicateResource_traMa1005VaHttp409() {
         DuplicateResourceException ex = new DuplicateResourceException("Mã hãng đã tồn tại");
 
         ResponseEntity<ApiResponse<Void>> response = handler.handleAppException(ex);
@@ -53,7 +58,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void validation_traMa1001VoiMangFieldError() throws Exception {
+    @DisplayName("handleValidation: lỗi @Valid trả về HTTP 400 Bad Request, mã 1001 và chi tiết từng trường")
+    void handleValidation_loiDuLieuDauVao_traMa1001VoiMangFieldError() throws Exception {
         MethodArgumentNotValidException ex = buildValidationException();
 
         ResponseEntity<ApiResponse<List<GlobalExceptionHandler.FieldErrorDetail>>> response =
@@ -72,7 +78,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void uncaught_traMa9999VaKhongLoChiTiet() {
+    @DisplayName("handleUncaught: lỗi không lường trước trả về HTTP 500, mã 9999 và ẩn chi tiết nội bộ")
+    void handleUncaught_ngoaiLeHeThong_traMa9999VaKhongLoChiTiet() {
         ResponseEntity<ApiResponse<Void>> response =
                 handler.handleUncaught(new IllegalStateException("chi tiết nội bộ nhạy cảm"));
 
@@ -82,7 +89,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void duongDanKhongTonTai_traMa1004ChuKhongPhai9999() {
+    @DisplayName("handleNoHandler: đường dẫn không tồn tại trả về HTTP 404 (1004) thay vì lỗi 500 (9999)")
+    void handleNoHandler_duongDanKhongTonTai_traMa1004ChuKhongPhai9999() {
         // Spring 6 ném NoResourceFoundException khi path không khớp handler nào —
         // phải map thành 1004, không được để rơi vào handler Exception chung (9999).
         NoResourceFoundException ex = new NoResourceFoundException(

@@ -9,6 +9,7 @@ import com.example.domesticflightbookingwebbackend.mapper.BaggageOptionMapper;
 import com.example.domesticflightbookingwebbackend.repository.AirlineRepository;
 import com.example.domesticflightbookingwebbackend.repository.BaggageOptionRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -20,6 +21,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@DisplayName("BaggageOptionService — Quản lý gói hành lý ký gửi theo hãng")
 class BaggageOptionServiceTest {
 
     private BaggageOptionRepository baggageOptionRepository;
@@ -35,7 +37,8 @@ class BaggageOptionServiceTest {
     }
 
     @Test
-    void create_thanhCong() {
+    @DisplayName("create: tạo mới gói hành lý thành công, trim tên và gắn đúng mã hãng")
+    void create_duLieuHopLe_taoGoiHanhLyThanhCong() {
         Airline vn = airline(1L, "VN", "Vietnam Airlines");
         when(airlineRepository.findById(1L)).thenReturn(Optional.of(vn));
         when(baggageOptionRepository.existsByAirlineIdAndNameIgnoreCaseAndIsDeletedFalse(1L, "Hành lý 20 kg"))
@@ -55,6 +58,7 @@ class BaggageOptionServiceTest {
     }
 
     @Test
+    @DisplayName("create: ném DuplicateResourceException (1005) khi trùng tên gói hành lý trong cùng hãng")
     void create_trungTenTrongCungHang_nem1005() {
         when(airlineRepository.findById(1L)).thenReturn(Optional.of(airline(1L, "VN", "Vietnam Airlines")));
         when(baggageOptionRepository.existsByAirlineIdAndNameIgnoreCaseAndIsDeletedFalse(1L, "Hành lý 20 kg"))
@@ -66,6 +70,7 @@ class BaggageOptionServiceTest {
     }
 
     @Test
+    @DisplayName("update: ném DuplicateResourceException (1005) khi cập nhật trùng tên bản ghi khác trong hãng")
     void update_trungTenBanGhiKhac_nem1005() {
         BaggageOption existing = new BaggageOption();
         existing.setId(5L);
