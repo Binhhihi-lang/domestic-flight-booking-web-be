@@ -51,7 +51,7 @@ public class DataInitializer {
             admin.setEmail(adminEmail);
             admin.setPasswordHash(passwordEncoder.encode(adminPassword));
             admin.setFullName("Quản trị hệ thống");
-            admin.setRole(adminRole);
+            admin.getRoles().add(adminRole);
             admin.setIsActive(true);
             admin.setIsDeleted(false);
             userRepository.save(admin);

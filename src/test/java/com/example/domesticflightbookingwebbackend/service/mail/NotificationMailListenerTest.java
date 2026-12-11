@@ -152,7 +152,7 @@ class NotificationMailListenerTest {
         u.setId(id);
         u.setEmail("khach@vinafly.vn");
         u.setFullName("Chu Tiến Bình");
-        u.setRole(role);
+        u.getRoles().add(role);
         u.setIsActive(true);
         u.setIsDeleted(false);
         return u;

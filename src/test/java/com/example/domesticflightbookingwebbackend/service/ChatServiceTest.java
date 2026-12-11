@@ -538,7 +538,7 @@ class ChatServiceTest {
         user.setId(id);
         user.setFullName(fullName);
         user.setEmail(email);
-        user.setRole(role);
+        user.getRoles().add(role);
         user.setIsActive(true);
         user.setIsDeleted(false);
         return user;

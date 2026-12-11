@@ -132,7 +132,7 @@ class JwtServiceTest {
         User u = new User();
         u.setId(42L);
         u.setEmail("binh@example.com");
-        u.setRole(role);
+        u.getRoles().add(role);
         return u;
     }
 }

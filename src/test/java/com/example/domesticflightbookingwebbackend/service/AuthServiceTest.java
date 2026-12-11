@@ -38,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -161,6 +162,42 @@ class AuthServiceTest {
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ACCOUNT_INACTIVE);
+    }
+
+    @Test
+    @DisplayName("login: chặn đăng nhập khi MỌI vai trò của tài khoản đều bị khóa")
+    void login_moiVaiTroBiKhoa_nemAccountInactive() {
+        User user = activeCustomer(42L);
+        user.setPasswordHash("hashed");
+        user.getRoles().forEach(role -> role.setIsActive(false));
+
+        when(userRepository.findByEmailAndIsDeletedFalse("khach@vinafly.vn")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("MatKhau@123", "hashed")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("khach@vinafly.vn", "MatKhau@123")))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ACCOUNT_INACTIVE);
+        verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
+    }
+
+    @Test
+    @DisplayName("refresh: chặn làm mới token khi MỌI vai trò của tài khoản đều bị khóa")
+    void refresh_moiVaiTroBiKhoa_nemAccountInactive() throws Exception {
+        User user = activeCustomer(42L);
+        user.getRoles().forEach(role -> role.setIsActive(false));
+        String refreshToken = jwtService.generateRefreshToken(user);
+        String jti = SignedJWT.parse(refreshToken).getJWTClaimsSet().getJWTID();
+
+        when(refreshTokenRepository.findById(jti))
+                .thenReturn(Optional.of(new RefreshToken(jti, "42", 3600L)));
+        when(userRepository.findById(42L)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> authService.refresh(refreshToken))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ACCOUNT_INACTIVE);
+        verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
     }
 
     @Test
@@ -289,6 +326,7 @@ class AuthServiceTest {
 
         Role role = new Role();
         role.setName("CUSTOMER");
+        role.setIsActive(true);
         role.setPermissions(Set.of(perm));
         return role;
     }
@@ -300,7 +338,7 @@ class AuthServiceTest {
         u.setId(id);
         u.setEmail("khach@vinafly.vn");
         u.setFullName("Nguyễn Minh Anh");
-        u.setRole(role);
+        u.getRoles().add(role);
         u.setIsActive(true);
         u.setIsDeleted(false);
         return u;
