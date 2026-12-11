@@ -1,6 +1,9 @@
 package com.example.domesticflightbookingwebbackend.entity;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -36,10 +39,12 @@ public class User {
     @Column(name = "avatar_url", columnDefinition = "TEXT")
     private String avatarUrl;
 
-    /** Mỗi user đúng 1 role (v0.4 thay bảng nối user_roles). */
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "role_id", nullable = false)
-    private Role role;
+    /** Một user có nhiều role (V32: bảng nối user_roles); quyền hiệu lực = hợp quyền của các role. */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id"))
+    private Set<Role> roles = new HashSet<>();
 
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
@@ -55,4 +60,33 @@ public class User {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    public boolean hasRole(String roleName) {
+        return roles != null && roles.stream().anyMatch(r -> r.getName().equals(roleName));
+    }
+
+    /** Tên các role, sắp xếp ổn định theo bảng chữ cái. */
+    public List<String> getRoleNames() {
+        if (roles == null) {
+            return List.of();
+        }
+        return roles.stream().map(Role::getName).sorted().toList();
+    }
+
+    /**
+     * Role đại diện dùng cho nhãn hiển thị / chat: ADMIN &gt; STAFF &gt; role tùy biến
+     * (theo alphabet) &gt; CUSTOMER. Không dùng để kiểm tra quyền.
+     */
+    public String getPrimaryRoleName() {
+        List<String> names = getRoleNames();
+        if (names.isEmpty()) {
+            return null;
+        }
+        for (String preferred : List.of("ADMIN", "STAFF")) {
+            if (names.contains(preferred)) {
+                return preferred;
+            }
+        }
+        return names.stream().filter(n -> !"CUSTOMER".equals(n)).findFirst().orElse("CUSTOMER");
+    }
 }
