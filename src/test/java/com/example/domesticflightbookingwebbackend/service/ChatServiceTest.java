@@ -96,7 +96,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Hybrid Auto-Assign: chọn nhân viên online có ít hội thoại OPEN nhất")
-    void createOrGetActiveConversation_autoAssignsLeastBusyOnlineStaff() {
+    void createOrGetActiveConversation_coNhanVienOnline_tuDongGanNhanVienItViecNhat() {
         when(userRepository.findWithRoleById(100L)).thenReturn(Optional.of(customer));
         when(conversationRepository.findFirstByCustomerIdAndStatusInAndIsDeletedFalseOrderByIdDesc(eq(100L), any()))
                 .thenReturn(Optional.empty());
@@ -129,7 +129,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Hybrid Auto-Assign: đưa vào hàng chờ WAITING khi không có nhân viên nào online")
-    void createOrGetActiveConversation_setsWaitingWhenNoStaffOnline() {
+    void createOrGetActiveConversation_khongCoNhanVienOnline_duaVaoHangChoWaiting() {
         when(userRepository.findWithRoleById(100L)).thenReturn(Optional.of(customer));
         when(conversationRepository.findFirstByCustomerIdAndStatusInAndIsDeletedFalseOrderByIdDesc(eq(100L), any()))
                 .thenReturn(Optional.empty());
@@ -154,7 +154,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Chống tranh chấp: assignAtomically trả 0 phải ném lỗi 409 CONFLICT")
-    void assignConversation_throwsConflict409WhenAlreadyAssigned() {
+    void assignConversation_hoiThoaiDaDuocGanTruoc_nemConflict409() {
         ChatConversation waiting = buildConversation(12L, customer, null, ChatConversationStatus.WAITING);
         ChatConversation alreadyOwned = buildConversation(12L, customer, staffA, ChatConversationStatus.OPEN);
 
@@ -176,7 +176,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Trả hội thoại về hàng chờ (release): thành công với đúng nhân viên phụ trách")
-    void releaseConversation_returnsToWaitingForAssignedStaff() {
+    void releaseConversation_dungNhanVienPhuTrach_traVeHangChoWaiting() {
         ChatConversation openConv = buildConversation(13L, customer, staffA, ChatConversationStatus.OPEN);
 
         when(userRepository.findWithRoleById(200L)).thenReturn(Optional.of(staffA));
@@ -197,7 +197,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Trả hội thoại về hàng chờ (release): chặn nhân viên khác không phụ trách")
-    void releaseConversation_throwsAccessDeniedForOtherStaff() {
+    void releaseConversation_nhanVienKhacKhongPhuTrach_nemAccessDenied() {
         ChatConversation openConv = buildConversation(13L, customer, staffA, ChatConversationStatus.OPEN);
 
         when(userRepository.findWithRoleById(201L)).thenReturn(Optional.of(staffB));
@@ -211,7 +211,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Admin chuyển giao hội thoại (reassign): đổi nhân viên phụ trách và phát SYSTEM_NOTICE")
-    void reassignConversation_transfersFromStaffAToStaffB() {
+    void reassignConversation_adminChuyenGiao_doiNhanVienVaPhatSystemNotice() {
         ChatConversation openConv = buildConversation(14L, customer, staffA, ChatConversationStatus.OPEN);
 
         when(userRepository.findWithRoleById(300L)).thenReturn(Optional.of(admin));
@@ -247,7 +247,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Admin tự nhận hội thoại qua reassign: không tự gửi thông báo cho chính mình")
-    void reassignConversation_doesNotSelfNotifyWhenAdminAssignsToSelf() {
+    void reassignConversation_adminTuNhanHoiThoai_khongTuGuiThongBao() {
         ChatConversation waitingConv = buildConversation(25L, customer, null, ChatConversationStatus.WAITING);
 
         when(userRepository.findWithRoleById(300L)).thenReturn(Optional.of(admin));
@@ -266,7 +266,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Thông báo chat: khách gửi tin trong hội thoại đã gán -> báo Staff phụ trách và Admin (không trùng)")
-    void sendMessage_customerMessageInAssignedConversationNotifiesAssignedStaffAndAdmins() {
+    void sendMessage_khachGuiTinHoiThoaiDaGan_thongBaoStaffVaAdmin() {
         ChatConversation conv = buildConversation(21L, customer, staffA, ChatConversationStatus.OPEN);
         when(userRepository.findWithRoleById(100L)).thenReturn(Optional.of(customer));
         when(conversationRepository.findDetailByIdAndIsDeletedFalse(21L)).thenReturn(Optional.of(conv));
@@ -303,7 +303,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Thông báo chat: khách gửi tin trong hội thoại WAITING -> báo toàn bộ STAFF & ADMIN hoạt động")
-    void sendMessage_customerMessageInWaitingConversationNotifiesAllActiveSupportUsers() {
+    void sendMessage_khachGuiTinHoiThoaiWaiting_thongBaoToanBoSupport() {
         ChatConversation conv = buildConversation(22L, customer, null, ChatConversationStatus.WAITING);
         when(userRepository.findWithRoleById(100L)).thenReturn(Optional.of(customer));
         when(conversationRepository.findDetailByIdAndIsDeletedFalse(22L)).thenReturn(Optional.of(conv));
@@ -346,7 +346,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Thông báo chat: Admin trả lời hội thoại -> gửi thông báo CHAT_MESSAGE cho khách hàng")
-    void sendMessage_adminReplyNotifiesCustomer() {
+    void sendMessage_adminTraLoi_guiThongBaoChoKhachHang() {
         ChatConversation conv = buildConversation(23L, customer, staffA, ChatConversationStatus.OPEN);
         when(userRepository.findWithRoleById(300L)).thenReturn(Optional.of(admin));
         when(conversationRepository.findDetailByIdAndIsDeletedFalse(23L)).thenReturn(Optional.of(conv));
@@ -374,7 +374,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Thông báo chat: Staff trả lời hội thoại -> gửi thông báo CHAT_MESSAGE cho khách hàng")
-    void sendMessage_staffReplyNotifiesCustomer() {
+    void sendMessage_staffTraLoi_guiThongBaoChoKhachHang() {
         ChatConversation conv = buildConversation(24L, customer, staffA, ChatConversationStatus.OPEN);
         when(userRepository.findWithRoleById(200L)).thenReturn(Optional.of(staffA));
         when(conversationRepository.findDetailByIdAndIsDeletedFalse(24L)).thenReturn(Optional.of(conv));
@@ -402,7 +402,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Chống IDOR: khách hàng khác không được xem hội thoại không phải của mình")
-    void getConversationDetail_blocksIdorForOtherCustomer() {
+    void getConversationDetail_khachHangKhac_nemAccessDeniedChongIdor() {
         ChatConversation conv = buildConversation(15L, customer, staffA, ChatConversationStatus.OPEN);
         when(conversationRepository.findDetailByIdAndIsDeletedFalse(15L)).thenReturn(Optional.of(conv));
 
@@ -414,7 +414,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Chống XSS: lọc toàn bộ thẻ HTML/script trong tin nhắn bằng jsoup trước khi lưu")
-    void sendMessage_sanitizesXssHtmlTags() {
+    void sendMessage_chuaTheHtmlScript_loaiBoXssTruocKhiLuu() {
         ChatConversation conv = buildConversation(16L, customer, staffA, ChatConversationStatus.OPEN);
         when(userRepository.findWithRoleById(100L)).thenReturn(Optional.of(customer));
         when(conversationRepository.findDetailByIdAndIsDeletedFalse(16L)).thenReturn(Optional.of(conv));
@@ -442,7 +442,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Trả lời tin nhắn: lưu liên kết và trả preview của tin gốc")
-    void sendMessage_attachesReplyPreviewFromSameConversation() {
+    void sendMessage_traLoiTinCungHoiThoai_dinhKemReplyPreview() {
         ChatConversation conv = buildConversation(19L, customer, staffA, ChatConversationStatus.OPEN);
         ChatMessage original = new ChatMessage();
         original.setId(90L);
@@ -480,7 +480,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Trả lời tin nhắn: từ chối tin gốc không thuộc cùng hội thoại")
-    void sendMessage_rejectsReplyTargetFromAnotherConversation() {
+    void sendMessage_traLoiTinHoiThoaiKhac_nemNotFound() {
         ChatConversation conv = buildConversation(20L, customer, staffA, ChatConversationStatus.OPEN);
         when(userRepository.findWithRoleById(200L)).thenReturn(Optional.of(staffA));
         when(conversationRepository.findDetailByIdAndIsDeletedFalse(20L)).thenReturn(Optional.of(conv));
@@ -498,7 +498,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Chặn gửi tin chéo: nhân viên B không được trả lời hội thoại do nhân viên A phụ trách")
-    void sendMessage_blocksOtherStaffFromReplyingToAssignedConversation() {
+    void sendMessage_nhanVienKhacTraLoiHo_nemAccessDenied() {
         ChatConversation conv = buildConversation(17L, customer, staffA, ChatConversationStatus.OPEN);
         when(userRepository.findWithRoleById(201L)).thenReturn(Optional.of(staffB));
         when(conversationRepository.findDetailByIdAndIsDeletedFalse(17L)).thenReturn(Optional.of(conv));
@@ -514,7 +514,7 @@ class ChatServiceTest {
 
     @Test
     @DisplayName("Đánh dấu đã xem (markAsRead): reset bộ đếm chưa đọc và broadcast READ_RECEIPT")
-    void markAsRead_resetsUnreadCountAndBroadcastsReadReceipt() {
+    void markAsRead_danhDauDaXem_resetSoChuaDocVaBroadcastReadReceipt() {
         ChatConversation conv = buildConversation(18L, customer, staffA, ChatConversationStatus.OPEN);
         conv.setUnreadCustomerCount(4);
 

@@ -25,6 +25,7 @@ import com.example.domesticflightbookingwebbackend.security.UserDetailsServiceIm
 import com.example.domesticflightbookingwebbackend.service.mail.MailService;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,6 +41,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("AuthService — Đăng ký, đăng nhập, Google OAuth và xoay vòng Refresh Token")
 class AuthServiceTest {
 
     private static final String SIGNER_KEY = "test-secret-key-that-is-long-enough-for-hs256-1234567890";
@@ -86,7 +88,8 @@ class AuthServiceTest {
     }
 
     @Test
-    void refresh_hopLe_xoayVongTokenVaGiuNguyenHanTuyetDoi() throws Exception {
+    @DisplayName("refresh: xoay vòng Refresh Token hợp lệ và giữ nguyên hạn tuyệt đối ban đầu")
+    void refresh_tokenHopLe_xoayVongVaGiuNguyenHanTuyetDoi() throws Exception {
         User user = activeCustomer(42L);
         Instant fixedExpiry = Instant.now().plusSeconds(86400);
         String oldRefreshToken = jwtService.generateRefreshTokenWithExpiry(user, fixedExpiry);
@@ -116,6 +119,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("refresh: từ chối khi Refresh Token không còn trong whitelist Redis")
     void refresh_khongConTrongRedis_nemUnauthenticated() {
         User user = activeCustomer(42L);
         String refreshToken = jwtService.generateRefreshToken(user);
@@ -129,6 +133,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("refresh: từ chối khi Refresh Token đã hết hạn")
     void refresh_tokenHetHan_nemUnauthenticated() {
         User user = activeCustomer(42L);
         Instant expiredAt = Instant.now().minusSeconds(60);
@@ -141,6 +146,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("refresh: chặn làm mới token khi tài khoản đã bị vô hiệu hóa")
     void refresh_taiKhoanBiKhoa_nemAccountInactive() throws Exception {
         User user = activeCustomer(42L);
         user.setIsActive(false);
@@ -158,7 +164,8 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_hopLe_traVeLoginResponseVaLuuRefreshToken() {
+    @DisplayName("register: tạo tài khoản CUSTOMER, trả LoginResponse và lưu Refresh Token vào Redis")
+    void register_duLieuHopLe_traLoginResponseVaLuuRefreshToken() {
         Role customerRole = customerRole();
         when(userRepository.existsByEmailAndIsDeletedFalse("newuser@vinafly.vn")).thenReturn(false);
         when(roleRepository.findByName("CUSTOMER")).thenReturn(Optional.of(customerRole));
@@ -181,6 +188,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("loginWithGoogle: tự động tạo tài khoản CUSTOMER mới nếu Google ID/email chưa tồn tại")
     void loginWithGoogle_taiKhoanMoi_taoCustomerVaCapSession() {
         Role customerRole = customerRole();
         when(googleTokenVerifier.verify("valid-id-token")).thenReturn(
@@ -209,7 +217,8 @@ class AuthServiceTest {
     }
 
     @Test
-    void loginWithGoogle_trungEmailLocal_tuDongLienKetGoogleIdVaDoiProviderBoth() {
+    @DisplayName("loginWithGoogle: tự động liên kết Google ID khi trùng email tài khoản LOCAL và chuyển provider thành BOTH")
+    void loginWithGoogle_trungEmailLocal_lienKetGoogleVaChuyenProviderBoth() {
         User existing = activeCustomer(55L);
         existing.setPasswordHash("bcrypt-hash");
         existing.setAuthProvider("LOCAL");
@@ -230,6 +239,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("loginWithGoogle: chặn đăng nhập Google khi tài khoản đang bị khóa")
     void loginWithGoogle_taiKhoanBiKhoa_nemAccountInactive() {
         User locked = activeCustomer(77L);
         locked.setIsActive(false);
@@ -246,6 +256,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("login: tài khoản chỉ đăng nhập Google chưa có mật khẩu trả về INVALID_CREDENTIALS, không gây NullPointerException")
     void login_taiKhoanGoogleChuaCoMatKhau_nemInvalidCredentialsKhongNpe() {
         User googleOnly = activeCustomer(88L);
         googleOnly.setPasswordHash(null);
@@ -260,6 +271,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("changePassword: chặn đổi mật khẩu với tài khoản Google chưa thiết lập mật khẩu local")
     void changePassword_taiKhoanGoogleChuaCoMatKhau_nemBusinessException() {
         User googleOnly = activeCustomer(88L);
         googleOnly.setPasswordHash(null);

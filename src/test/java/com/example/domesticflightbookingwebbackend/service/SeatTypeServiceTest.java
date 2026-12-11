@@ -13,6 +13,7 @@ import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /** Test color_hex của loại ghế (DB v0.5 mục 1, API v0.4 mục 2.6). */
+@DisplayName("SeatTypeService — Loại ghế, chuẩn hóa mã màu hex và validate phụ thu")
 class SeatTypeServiceTest {
 
     private static ValidatorFactory validatorFactory;
@@ -64,6 +66,7 @@ class SeatTypeServiceTest {
     }
 
     @Test
+    @DisplayName("create: chuẩn hóa mã màu colorHex sang chữ in hoa")
     void create_coMauHopLe_chuanHoaChuHoa() {
         SeatTypeResponse res = create("#0194f3");
 
@@ -71,17 +74,20 @@ class SeatTypeServiceTest {
     }
 
     @Test
-    void create_khongCoMau_traNull() {
+    @DisplayName("create: không truyền màu sắc thì giữ nguyên giá trị null")
+    void create_khongCoMau_traVeNull() {
         assertThat(create(null).colorHex()).isNull();
     }
 
     @Test
-    void create_khongTruyenPhuThu_macDinh0() {
+    @DisplayName("create: không truyền phụ thu thì mặc định bằng 0")
+    void create_khongTruyenPhuThu_macDinhBang0() {
         assertThat(create(null).surcharge()).isEqualByComparingTo("0");
     }
 
     @Test
-    void create_coPhuThu_luuDung() {
+    @DisplayName("create: lưu chính xác giá trị phụ thu hợp lệ")
+    void create_coPhuThuHopLe_luuDungGiaTri() {
         when(repository.existsBySeatTypeCodeAndIsDeletedFalse("ECO_EXIT")).thenReturn(false);
         when(repository.save(any(SeatType.class))).thenAnswer(inv -> {
             SeatType st = inv.getArgument(0);
@@ -97,7 +103,8 @@ class SeatTypeServiceTest {
     }
 
     @Test
-    void phuThuAm_nem1001() {
+    @DisplayName("validate: phụ thu âm bị Bean Validation chặn lại")
+    void validate_phuThuAm_viPhamValidation() {
         SeatTypeRequest req = new SeatTypeRequest(
                 "eco_exit", "Thoát hiểm", "ECONOMY", null,
                 new java.math.BigDecimal("-1"), "ACTIVE");
@@ -106,12 +113,14 @@ class SeatTypeServiceTest {
     }
 
     @Test
-    void create_mauRong_coiNhuKhongDat() {
+    @DisplayName("create: màu toàn khoảng trắng được chuẩn hóa thành null")
+    void create_mauKhoangTrang_chuanHoaThanhNull() {
         assertThat(create("   ").colorHex()).isNull();
     }
 
     @Test
-    void mauSaiDinhDang_nem1001() {
+    @DisplayName("validate: colorHex sai định dạng hex 6 ký tự bị Bean Validation chặn")
+    void validate_mauSaiDinhDangHex_viPhamValidation() {
         assertThat(violations("red")).hasSize(1);
         assertThat(violations("#0194F")).hasSize(1);    // thiếu ký tự
         assertThat(violations("0194F3")).hasSize(1);    // thiếu dấu #
@@ -119,7 +128,8 @@ class SeatTypeServiceTest {
     }
 
     @Test
-    void mauDungDinhDang_khongViPham() {
+    @DisplayName("validate: colorHex đúng định dạng #RRGGBB hoặc null được chấp nhận")
+    void validate_mauDungDinhDangHex_khongViPham() {
         assertThat(violations("#0194F3")).isEmpty();
         assertThat(violations("#abcdef")).isEmpty();
         assertThat(violations(null)).isEmpty();

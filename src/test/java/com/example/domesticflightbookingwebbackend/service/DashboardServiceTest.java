@@ -23,6 +23,7 @@ import com.example.domesticflightbookingwebbackend.repository.FlightSeatReposito
 import com.example.domesticflightbookingwebbackend.repository.PassengerRepository;
 import com.example.domesticflightbookingwebbackend.repository.PaymentRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -34,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@DisplayName("DashboardService — Thống kê vận hành STAFF và báo cáo doanh thu ADMIN")
 class DashboardServiceTest {
 
     private BookingRepository bookingRepository;
@@ -66,7 +68,8 @@ class DashboardServiceTest {
     }
 
     @Test
-    void operational_thongKeChuyenBayVaViecCanXuLy_khongCoTruongDoanhThu() {
+    @DisplayName("operational: thống kê chuyến bay trong ngày và danh sách việc cần xử lý cho STAFF")
+    void operational_chuyenBayTrongNgay_thongKeDungVaKhongLoDoanhThu() {
         Flight f1 = flight(1L, "VN165", FlightOperationStatus.SCHEDULED);
         Flight f2 = flight(2L, "VJ621", FlightOperationStatus.DELAYED);
 
@@ -87,7 +90,8 @@ class DashboardServiceTest {
     }
 
     @Test
-    void dashboard_traVeDanhSachChuyenDongKhachChoCaAdminVaStaff() {
+    @DisplayName("operational & overview: lọc đúng các chuyến bay đông khách đạt ngưỡng >= 95%")
+    void dashboard_chuyenBayDatNguong95PhanTram_traVeTrongDanhSachDongKhach() {
         Flight hot = flightDetail(77L, "VN165_20261205", 1L, "VN", "Vietnam Airlines",
                 "HAN", "Hà Nội", "DAD", "Đà Nẵng");
         hot.setOperationStatus(FlightOperationStatus.SCHEDULED);
@@ -133,7 +137,8 @@ class DashboardServiceTest {
     }
 
     @Test
-    void overview_tinhDungDoanhThuVaBieuDo7NgayChoAdmin() {
+    @DisplayName("overview: tính đúng doanh thu hôm nay/tháng, tỷ lệ hủy và biểu đồ 7 ngày cho ADMIN")
+    void overview_duLieuThanhToanVaDonHang_tinhDungDoanhThuVaBieuDo7Ngay() {
         Payment p1 = new Payment();
         p1.setStatus(PaymentStatus.SUCCESS);
         p1.setAmount(new BigDecimal("2959000.00"));
@@ -176,6 +181,7 @@ class DashboardServiceTest {
     }
 
     @Test
+    @DisplayName("overview: áp dụng chính xác bộ lọc days (30 ngày gom 8 cụm), hãng bay và chặng bay")
     void overview_coBoLocDaysHangBayVaChangBay_tinhDungPhanTichBaoCao() {
         Flight vnHanSgn = flightDetail(10L, "VN201", 1L, "VN", "Vietnam Airlines", "HAN", "Hà Nội", "SGN", "TP.HCM");
         Flight vjHanDad = flightDetail(20L, "VJ501", 2L, "VJ", "Vietjet Air", "HAN", "Hà Nội", "DAD", "Đà Nẵng");

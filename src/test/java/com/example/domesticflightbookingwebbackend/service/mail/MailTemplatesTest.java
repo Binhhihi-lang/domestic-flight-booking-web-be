@@ -1,5 +1,6 @@
 package com.example.domesticflightbookingwebbackend.service.mail;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -7,10 +8,12 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@DisplayName("MailTemplates — Parse danh sách vé, render HTML/Text và chống XSS trong email")
 class MailTemplatesTest {
 
     @Test
-    void parseTickets_docDungMaVeChangHanhKhachVaGhe() {
+    @DisplayName("parseTickets: tách chính xác mã vé, chặng bay, hành khách và ghế ngồi")
+    void parseTickets_dinhDangChuan_docDungMaVeChangVaGhe() {
         List<MailTemplates.TicketView> tickets = MailTemplates.parseTickets(List.of(
                 "  * Vé 738-1234567 | Chặng VN210 (SGN -> HAN) | Hành khách: CHU BINH (ADULT) | Ghế 12A",
                 "  * Vé 926-7654321 | Chặng QH204 (HAN -> DAD) | Hành khách: LE AN (CHILD) | Chưa chọn ghế / Ngồi cùng NL"));
@@ -31,6 +34,7 @@ class MailTemplatesTest {
     }
 
     @Test
+    @DisplayName("parseTickets: giữ nguyên nội dung dòng lạ không khớp định dạng chuẩn")
     void parseTickets_dongLaKhongDungDinhDang_vanGiuNguyenNoiDung() {
         List<MailTemplates.TicketView> tickets = MailTemplates.parseTickets(List.of("Vé đang cập nhật"));
 
@@ -40,7 +44,8 @@ class MailTemplatesTest {
     }
 
     @Test
-    void bookingHtml_duMaLienKetVaChongXss() {
+    @DisplayName("bookingHtml: hiển thị đầy đủ mã vé và escape HTML chống XSS tên khách")
+    void bookingHtml_tenChuaScript_duThongTinVaChongXss() {
         String html = MailTemplates.bookingHtml(
                 "VinaFly",
                 "https://vinafly.vn/logo-vinafly.png",
@@ -63,7 +68,8 @@ class MailTemplatesTest {
     }
 
     @Test
-    void bookingText_luonCoBanTextDuPhong() {
+    @DisplayName("bookingText: luôn sinh phiên bản plain-text dự phòng đầy đủ PNR và tổng tiền")
+    void bookingText_duLieuHopLe_taoBanTextDuPhongDayDu() {
         String text = MailTemplates.bookingText(
                 "VinaFly", "Chu Bình", "AB3K9F", "1.725.000đ",
                 List.of("  * Vé 738-1234567 | Chặng VN210 (SGN -> HAN)"));
@@ -76,7 +82,8 @@ class MailTemplatesTest {
     }
 
     @Test
-    void passwordResetHtml_chuaLienKetVaHanSuDung() {
+    @DisplayName("passwordResetHtml: chứa liên kết đặt lại mật khẩu và hạn sử dụng rõ ràng")
+    void passwordResetHtml_duLieuHopLe_chuaLienKetVaHanSuDung() {
         String html = MailTemplates.passwordResetHtml(
                 "VinaFly",
                 "https://vinafly.vn/logo-vinafly.png",
@@ -94,7 +101,8 @@ class MailTemplatesTest {
     }
 
     @Test
-    void passwordResetHtml_chongXssTrongTenKhachHang() {
+    @DisplayName("passwordResetHtml: escape ký tự HTML ngăn chặn XSS trong tên khách hàng")
+    void passwordResetHtml_tenChuaScript_thoatHtmlChongXss() {
         String html = MailTemplates.passwordResetHtml(
                 "VinaFly",
                 "",
@@ -109,7 +117,8 @@ class MailTemplatesTest {
     }
 
     @Test
-    void eventHtml_duNoiDungNutVaChongXss() {
+    @DisplayName("eventHtml: render đầy đủ nút hành động, logo và escape nội dung sự kiện BOOKING")
+    void eventHtml_suKienBooking_duNoiDungNutVaChongXss() {
         String html = MailTemplates.eventHtml("VinaFly", "http://103.74.100.134/logo-vinafly.png",
                 new MailEventMessage(
                         "khach@vinafly.vn", "Chu Tiến Bình",
@@ -132,7 +141,8 @@ class MailTemplatesTest {
     }
 
     @Test
-    void eventHtml_chuyenBay_dungMauAmberVaBadgeChuyenBay() {
+    @DisplayName("eventHtml: sự kiện FLIGHT hiển thị badge Chuyến bay với tông màu hổ phách")
+    void eventHtml_suKienFlight_dungMauAmberVaBadgeChuyenBay() {
         String html = MailTemplates.eventHtml("VinaFly", "",
                 new MailEventMessage("khach@vinafly.vn", null, "Chuyến QH 204 đã huỷ",
                         "Chuyến QH 204 đã huỷ", "Chuyến bay đã bị huỷ.", "Xem chuyến bay",
@@ -142,7 +152,8 @@ class MailTemplatesTest {
     }
 
     @Test
-    void eventText_coBanTextVaLink() {
+    @DisplayName("eventText: tạo bản text kèm tiêu đề và đường dẫn tuyệt đối của sự kiện")
+    void eventText_suKienBooking_coBanTextVaLink() {
         String text = MailTemplates.eventText("VinaFly",
                 new MailEventMessage("khach@vinafly.vn", "Chu Tiến Bình", "s",
                         "Đơn đặt vé DH-1049 đã huỷ", "Đơn đã huỷ.",
@@ -156,7 +167,8 @@ class MailTemplatesTest {
     }
 
     @Test
-    void escapeHtml_thoatDungKyTuNhap() {
+    @DisplayName("escapeHtml: thoát đúng các ký tự đặc biệt HTML và trả chuỗi rỗng khi null")
+    void escapeHtml_kyTuDacBietVaNull_thoatDungVaAnToan() {
         assertThat(MailTemplates.escapeHtml("<a href=\"x\">Tom & Jerry's</a>"))
                 .isEqualTo("&lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;");
         assertThat(MailTemplates.escapeHtml(null)).isEmpty();
