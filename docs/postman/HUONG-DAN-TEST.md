@@ -23,11 +23,30 @@ docker compose -f domestic-flight-booking-web-backend\docker-compose.yml up -d p
 - Backend chạy mặc định ở `http://localhost:8080` (profile `local`), tự chạy Flyway migration `V1`–`V19` và nạp sẵn dữ liệu demo (34 bảng).
 - Nếu bạn đổi cổng server, sửa biến `base_url` trong tab **Variables** của Collection.
 
-### 1.3. Import Collection vào Postman
+### 1.3. Import Collection & Environment vào Postman
 
 1. Mở Postman → **File → Import**
 2. Chọn file `domestic-flight-booking-web-backend/docs/postman/Domestic_Flight_Booking.postman_collection.json`
-3. Collection **"Domestic Flight Booking API — Hệ thống Đặt Vé Máy Bay Nội Địa"** sẽ xuất hiện ở sidebar trái.
+3. *(Khuyến nghị khi chạy nhiều môi trường Local / Staging / VPS)* Import thêm file [Local.postman_environment.json](Local.postman_environment.json) và chọn environment **"VinaFly Local (localhost:8080)"** ở góc trên bên phải Postman.
+4. Collection **"Domestic Flight Booking API — Hệ thống Đặt Vé Máy Bay Nội Địa"** sẽ xuất hiện ở sidebar trái.
+
+### 1.4. Khám phá nhanh API bằng Swagger UI
+
+Sau khi chạy Backend (`http://localhost:8080`), mở trình duyệt truy cập:
+
+- Giao diện Swagger UI: `http://localhost:8080/swagger-ui.html`
+- Đặc tả OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+
+Swagger phù hợp để kiểm tra nhanh tham số, schema JSON (`snake_case`) và nhấn **Try it out** ngay trong lúc phát triển.
+
+### 1.5. Chạy tự động cả Collection bằng Newman CLI
+
+Nếu muốn chạy toàn bộ Postman Collection từ dòng lệnh (không cần mở giao diện Postman), dùng **Newman** (cần Node.js):
+
+```powershell
+npx newman run domestic-flight-booking-web-backend/docs/postman/Domestic_Flight_Booking.postman_collection.json `
+  -e domestic-flight-booking-web-backend/docs/postman/Local.postman_environment.json
+```
 
 ---
 
@@ -96,11 +115,11 @@ Chạy tuần tự từ **01 → 13** (dùng `token_customer`):
 - Tạo 1 đơn phụ (`cancel_booking_id`) để không ảnh hưởng đến đơn đã `CONFIRMED` ở Folder 02.
 - Tạo giao dịch `VIETQR` ở trạng thái `PENDING` → gọi `POST /api/payments/callback` giả lập kết quả `FAILED`.
 - Khách hàng tự hủy đơn (`POST /api/bookings/{{cancel_booking_id}}/cancel`) → trạng thái chuyển `CANCELLED`.
-- Kiểm tra lịch sử đặt vé (`GET /api/bookings`) và thông báo in-app (`unread-count`, danh sách, `read-all`).
+- Kiểm tra lịch sử đặt vé (`GET /api/bookings`) và thông báo in-app (`unread-count`, danh sách, `PATCH /api/notifications/read-all`).
 
 ### Folder `04 — Vai trò STAFF (Vận hành chuyến bay, Ghế & Hỗ trợ Booking)`
 Dùng `token_staff`:
-- `GET /api/admin/dashboard`: kiểm chứng trả về **Dashboard vận hành** (`flights_today`, `today_schedule`, `pending_actions`) và **không lộ** `revenue_total`.
+- `GET /api/admin/dashboard/operational`: kiểm chứng trả về **Dashboard vận hành** (`flights_today`, `today_schedule`, `pending_actions`) và **không lộ** `revenue_total`.
 - Xem danh sách chuyến bay, chi tiết chuyến bay kèm hành khách, sơ đồ tồn ghế.
 - Test khóa ghế (`POST /api/admin/flight-seats/{{admin_seat_id}}/block` → `BLOCKED`) và mở khóa lại ngay (`unblock` → `AVAILABLE`) để trả nguyên trạng DB.
 - Xem danh sách booking toàn hệ thống, chi tiết booking và E-Ticket hỗ trợ khách hàng.

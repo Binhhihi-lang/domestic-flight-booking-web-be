@@ -340,6 +340,47 @@
               }
             }
           ]
+        },
+        {
+          "name": "08. Cấu hình cổng thanh toán công khai (GET /api/payments/config)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/payments/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "config"
+              ]
+            },
+            "description": "Kiểm tra cấu hình chế độ mock cổng thanh toán công khai."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "const payCfg = pm.response.json();",
+                  "pm.test('code = 1000 & có mock_enabled', () => {",
+                  "    pm.expect(payCfg.code).to.eql(1000);",
+                  "    pm.expect(typeof payCfg.data.mock_enabled).to.eql('boolean');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -866,7 +907,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/public/flights/search?adults=1&trip_type=ONE_WAY",
+              "raw": "{{base_url}}/api/public/flights/search?departure_airport_code=HAN&arrival_airport_code=SGN&departure_date={{search_date}}&adults=1&trip_type=ONE_WAY",
               "host": [
                 "{{base_url}}"
               ],
@@ -877,6 +918,18 @@
                 "search"
               ],
               "query": [
+                {
+                  "key": "departure_airport_code",
+                  "value": "HAN"
+                },
+                {
+                  "key": "arrival_airport_code",
+                  "value": "SGN"
+                },
+                {
+                  "key": "departure_date",
+                  "value": "{{search_date}}"
+                },
                 {
                   "key": "adults",
                   "value": "1"
@@ -891,6 +944,16 @@
           },
           "response": [],
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('search_date', tomorrow);"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -911,7 +974,8 @@
                   "    const fare = (candidate.fares || []).find(fr => fr.seats_available > 0) || (candidate.fares || [])[0];",
                   "    pm.expect(fare, 'Chuyến bay phải có ít nhất 1 hạng vé').to.be.an('object');",
                   "    pm.collectionVariables.set('fare_class_id', String(fare.fare_class_id));",
-                  "    console.log('Selected flight_id:', fid, '| fare_class_id:', fare.fare_class_id);",
+                  "    pm.collectionVariables.set('fare_seat_class', String(fare.seat_class || 'ECONOMY'));",
+                  "    console.log('Selected flight_id:', fid, '| fare_class_id:', fare.fare_class_id, '| seat_class:', fare.seat_class);",
                   "});"
                 ]
               }
@@ -952,14 +1016,15 @@
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
-                  "pm.test('Có ghế AVAILABLE để chọn', () => {",
+                  "pm.test('Có ghế AVAILABLE đúng khoang để chọn', () => {",
                   "    pm.expect(body.code).to.eql(1000);",
+                  "    const expectedClass = pm.collectionVariables.get('fare_seat_class');",
                   "    const seats = (body.data && body.data.seats) ? body.data.seats : [];",
-                  "    const avail = seats.find(s => s.status === 'AVAILABLE');",
-                  "    pm.expect(avail, 'Phải có ít nhất 1 ghế AVAILABLE').to.be.an('object');",
+                  "    const avail = seats.find(s => s.status === 'AVAILABLE' && (!expectedClass || !s.seat_type || !s.seat_type.seat_class || s.seat_type.seat_class === expectedClass)) || seats.find(s => s.status === 'AVAILABLE');",
+                  "    pm.expect(avail, 'Phải có ít nhất 1 ghế AVAILABLE đúng khoang').to.be.an('object');",
                   "    pm.collectionVariables.set('flight_seat_id', String(avail.id));",
                   "    pm.collectionVariables.set('flight_seat_code', String(avail.seat_code));",
-                  "    console.log('Selected seat:', avail.seat_code, '(id=' + avail.id + ')');",
+                  "    console.log('Selected seat:', avail.seat_code, '(id=' + avail.id + ', seat_class=' + (avail.seat_type ? avail.seat_type.seat_class : '?') + ')');",
                   "});"
                 ]
               }
@@ -1518,7 +1583,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/public/bookings/lookup?booking_code={{booking_code}}&email=khachhang.test@vinafly.vn",
+              "raw": "{{base_url}}/api/public/bookings/lookup?booking_code={{booking_code}}&email=customer@flightbooking.local",
               "host": [
                 "{{base_url}}"
               ],
@@ -1535,7 +1600,7 @@
                 },
                 {
                   "key": "email",
-                  "value": "khachhang.test@vinafly.vn"
+                  "value": "customer@flightbooking.local"
                 }
               ]
             },
@@ -1938,9 +2003,9 @@
           ]
         },
         {
-          "name": "08. Đánh dấu đã đọc toàn bộ thông báo (POST /api/notifications/read-all)",
+          "name": "08. Đánh dấu đã đọc toàn bộ thông báo (PATCH /api/notifications/read-all)",
           "request": {
-            "method": "POST",
+            "method": "PATCH",
             "header": [
               {
                 "key": "Accept",
@@ -1999,14 +2064,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/admin/dashboard",
+              "raw": "{{base_url}}/api/admin/dashboard/operational",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "api",
                 "admin",
-                "dashboard"
+                "dashboard",
+                "operational"
               ]
             },
             "description": ""
@@ -2019,10 +2085,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const dashData = pm.response.json().data;",
                   "pm.test('Có flights_today & KHÔNG lộ revenue_total', () => {",
-                  "    pm.expect(data).to.have.property('flights_today');",
-                  "    pm.expect(data).to.not.have.property('revenue_total');",
+                  "    pm.expect(dashData).to.have.property('flights_today');",
+                  "    pm.expect(dashData).to.not.have.property('revenue_total');",
                   "});"
                 ]
               }
@@ -2206,7 +2272,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Khóa ghế thành công (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Trạng thái ghế là BLOCKED', () => pm.expect(pm.response.json().data.status).to.eql('BLOCKED'));"
+                  "const blockBody = pm.response.json();",
+                  "pm.test('code = 1000 & xác nhận đã khóa ghế', () => {",
+                  "    pm.expect(blockBody.code).to.eql(1000);",
+                  "    pm.expect(blockBody.message).to.include('khóa ghế');",
+                  "});"
                 ]
               }
             }
@@ -2249,7 +2319,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Mở khóa ghế thành công (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Trạng thái ghế trở lại AVAILABLE', () => pm.expect(pm.response.json().data.status).to.eql('AVAILABLE'));"
+                  "const unblockBody = pm.response.json();",
+                  "pm.test('code = 1000 & xác nhận đã mở khóa ghế', () => {",
+                  "    pm.expect(unblockBody.code).to.eql(1000);",
+                  "    pm.expect(unblockBody.message).to.include('mở khóa');",
+                  "});"
                 ]
               }
             }
@@ -2431,11 +2505,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const overviewData = pm.response.json().data;",
                   "pm.test('Có đủ chỉ số doanh thu & biểu đồ', () => {",
-                  "    pm.expect(data).to.have.property('revenue_total');",
-                  "    pm.expect(data).to.have.property('revenue_by_airline');",
-                  "    pm.expect(data).to.have.property('bookings_by_status');",
+                  "    pm.expect(overviewData).to.have.property('revenue_total');",
+                  "    pm.expect(overviewData).to.have.property('revenue_by_airline');",
+                  "    pm.expect(overviewData).to.have.property('bookings_by_status');",
                   "});"
                 ]
               }

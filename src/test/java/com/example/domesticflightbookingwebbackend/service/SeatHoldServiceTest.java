@@ -226,6 +226,47 @@ class SeatHoldServiceTest {
     }
 
     @Test
+    @DisplayName("releaseExpired: đơn PENDING_PAYMENT quá 15 phút dù chưa giữ ghế vẫn chuyển ngay sang EXPIRED")
+    void releaseExpired_donChuaGiuGheQuaHan15Phut_chuyenNgaySangExpired() {
+        Booking expiredBooking = booking(101L, 1L);
+        expiredBooking.setPaymentExpiresAt(LocalDateTime.now().minusMinutes(1));
+        expiredBooking.setCreatedAt(LocalDateTime.now().minusMinutes(16));
+
+        when(bookingRepository.findByStatusAndPaymentExpiresAtBefore(any(), any()))
+                .thenReturn(List.of(expiredBooking));
+        when(seatHoldRepository.findByBookingIdAndStatusIn(101L, List.of(SeatHoldStatus.HOLD)))
+                .thenReturn(List.of());
+        when(userVoucherRepository.findByBookingId(101L)).thenReturn(Optional.empty());
+        when(seatHoldRepository.findByStatusAndHoldExpiresAtBefore(any(), any())).thenReturn(List.of());
+
+        int released = service.releaseExpired();
+
+        assertThat(released).isEqualTo(0);
+        assertThat(expiredBooking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
+        verify(bookingRepository).save(expiredBooking);
+        verify(notificationService).notify(
+                any(), any(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("hold: từ chối khi đơn PENDING_PAYMENT đã quá hạn 15 phút")
+    void hold_donDaQuaHan15Phut_nemBusinessException() {
+        Booking expiredBooking = booking(102L, 1L);
+        expiredBooking.setPaymentExpiresAt(LocalDateTime.now().minusSeconds(10));
+        Passenger passenger = passenger(200L, expiredBooking, PassengerType.ADULT);
+        Flight flight = flight(55L, "VN165");
+        FlightSeat seat = flightSeat(900L, flight, "7A", SeatClass.ECONOMY, BigDecimal.ZERO);
+
+        when(bookingRepository.findWithUserById(102L)).thenReturn(Optional.of(expiredBooking));
+        when(passengerRepository.findById(200L)).thenReturn(Optional.of(passenger));
+        when(flightSeatRepository.findWithDetailsById(900L)).thenReturn(Optional.of(seat));
+
+        assertThatThrownBy(() -> service.hold(1L, 102L, 200L, 900L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("hết thời hạn thanh toán 15 phút");
+    }
+
+    @Test
     @DisplayName("confirmAll: tự gán ghế trống bằng atomic update mà không save đè entity stale")
     void confirmAll_khachChuaChonGhe_tuGanGheBangAtomicKhongSaveDe() {
         Booking booking = booking(100L, 1L);
