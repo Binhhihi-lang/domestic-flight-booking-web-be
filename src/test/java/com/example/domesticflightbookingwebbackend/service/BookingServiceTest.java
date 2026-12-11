@@ -39,6 +39,7 @@ import com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository
 import com.example.domesticflightbookingwebbackend.repository.UserRepository;
 import com.example.domesticflightbookingwebbackend.repository.UserVoucherRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -54,6 +55,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("BookingService — Đặt chỗ, kiểm tra độ tuổi, snapshot giá và hủy vé")
 class BookingServiceTest {
 
     private BookingRepository bookingRepository;
@@ -110,6 +112,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("create: đặt vé một chiều hợp lệ tạo đơn PENDING_PAYMENT kèm hạn giữ chỗ 15 phút")
     void create_motChieuHopLe_taoPendingPaymentKemHanGiuCho() {
         User user = user(1L);
         Flight flight = openFlight(55L, "VN165");
@@ -180,7 +183,7 @@ class BookingServiceTest {
     }
 
     @Test
-    @org.junit.jupiter.api.DisplayName("Tạo đơn mới: tự động chuyển đơn chờ thanh toán đã quá hạn 15 phút sang EXPIRED và cho phép đặt đơn mới")
+    @DisplayName("create: tự động chuyển đơn chờ thanh toán quá hạn 15 phút sang EXPIRED và cho phép đặt đơn mới")
     void create_donChoThanhToanCuDaQuaHan15Phut_chuyenExpiredVaTaoDonMoi() {
         User u = user(1L);
         Booking overdue = new Booking();
@@ -250,7 +253,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void create_soEmBeVuotQuaSoNguoiLon_nem1006() {
+    @DisplayName("create: ném lỗi 1006 khi số lượng em bé INFANT vượt quá số người lớn")
+    void create_soEmBeVuotSoNguoiLon_nem1006() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L)));
 
         BookingRequest req = new BookingRequest(
@@ -269,6 +273,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("create: chặn tạo đơn trùng chuyến bay khi đang có đơn PENDING_PAYMENT (chống ôm ghế)")
     void create_daCoDonChoThanhToanCungChuyen_nem1006ChongOmGhe() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L)));
 
@@ -305,6 +310,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("getSelf: chặn truy cập đơn đặt vé của người dùng khác (chống IDOR — 1003)")
     void getSelf_truyCapBookingNguoiKhac_nem1003ChongIdor() {
         Booking otherUserBooking = new Booking();
         otherUserBooking.setId(1049L);
@@ -319,6 +325,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("cancel: hủy đơn PENDING_PAYMENT giải phóng ghế, hủy vé, hoàn trả voucher và không tự hoàn tiền")
     void cancel_donPendingPayment_nhaGheHuyVeTraVoucherVaKhongTuHoanTien() {
         User u = user(1L);
         Booking booking = new Booking();
@@ -383,6 +390,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("cancel: từ chối hủy đơn đã ở trạng thái hết hạn EXPIRED (1006)")
     void cancel_donDaHetHan_nem1006VaKhongChoHuy() {
         Booking booking = new Booking();
         booking.setId(1049L);
@@ -397,6 +405,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("cancel: từ chối hủy đơn khi chuyến bay đã quá giờ khởi hành (1006)")
     void cancel_sauGioKhoiHanh_nem1006VaKhongChoHuy() {
         Booking booking = new Booking();
         booking.setId(1049L);
@@ -420,7 +429,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void cancel_confirmedDungHan_huyVeNhaGheVaGuiThongBaoChoKhachVaAdminKemLyDo() {
+    @DisplayName("cancel: hủy đơn CONFIRMED đúng hạn nhả ghế, hủy vé và gửi thông báo cho khách cùng nhân viên kèm lý do")
+    void cancel_confirmedDungHan_huyVeNhaGheVaGuiThongBaoKemLyDo() {
         User u = user(1L);
         Booking booking = new Booking();
         booking.setId(2050L);
@@ -481,7 +491,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void cancel_thieuLyDo_nemBusinessException() {
+    @DisplayName("cancel: bắt buộc nhập lý do hủy vé khi hủy đơn CONFIRMED")
+    void cancel_thieuLyDoHuyVe_nemBusinessException() {
         Booking booking = new Booking();
         booking.setId(1049L);
         booking.setBookingCode("X7K2MP");
@@ -504,7 +515,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void cancel_quaHanCoLyDo_vanNemBusinessException() {
+    @DisplayName("cancel: từ chối hủy đơn dù có lý do nếu chuyến bay đã khởi hành")
+    void cancel_quaGioKhoiHanhCoLyDo_nemBusinessException() {
         Booking booking = new Booking();
         booking.setId(1049L);
         booking.setBookingCode("X7K2MP");
@@ -527,6 +539,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("create: kiểm tra đúng ngưỡng độ tuổi hành khách ADULT (>=12), CHILD (2-11), INFANT (<2)")
     void create_ngaySinhSaiDoTuoi_nemBusinessException() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L)));
 
@@ -595,7 +608,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void create_thayDoiGiaVe_donTruocGiuSnapshotDonSauTinhTheoGiaMoi() {
+    @DisplayName("create: đơn cũ giữ nguyên snapshot giá vé khi giá chuyến bay thay đổi ở đơn sau")
+    void create_thayDoiGiaVe_giuSnapshotDonCuVaTinhGiaMoiDonSau() {
         User user = user(1L);
         Flight flight = openFlight(55L, "VN165");
         FareClass fc = fareClass(2L, flight.getAirline());
@@ -650,7 +664,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void listSelf_macDinhSapXepCreatedAtGiamDan() {
+    @DisplayName("listSelf: mặc định sắp xếp danh sách đơn đặt vé theo createdAt giảm dần")
+    void listSelf_macDinh_sapXepCreatedAtGiamDan() {
         when(bookingRepository.findAll(
                 org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Booking>>any(),
                 any(org.springframework.data.domain.Pageable.class)))
@@ -669,7 +684,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void lookupPublic_saiEmail_nemResourceNotFound() {
+    @DisplayName("lookupPublic: sai email tra cứu PNR ném ResourceNotFoundException (1004)")
+    void lookupPublic_saiEmailTraCuu_nemResourceNotFound() {
         User u = user(1L);
         Booking booking = new Booking();
         booking.setId(1049L);

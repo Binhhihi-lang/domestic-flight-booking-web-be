@@ -31,6 +31,7 @@ import com.example.domesticflightbookingwebbackend.repository.FlightFareReposito
 import com.example.domesticflightbookingwebbackend.repository.FlightRepository;
 import com.example.domesticflightbookingwebbackend.repository.FlightSeatRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -52,6 +53,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("FlightService — Vòng đời chuyến bay, chuyến bổ sung, tìm kiếm và tránh N+1")
 class FlightServiceTest {
 
     private FlightRepository flightRepository;
@@ -103,7 +105,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void create_hopLe_khoiTaoDraftVaClosed() {
+    @DisplayName("create: tạo chuyến bay hợp lệ khởi tạo trạng thái DRAFT và CLOSED")
+    void create_duLieuHopLe_khoiTaoDraftVaClosed() {
         Airline vn = airline(1L, "VN");
         Aircraft aircraft = aircraft(3L, "VN-A321-05", 180);
         Airport han = airport(1L, "HAN");
@@ -136,6 +139,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("create: tự sinh số hiệu chuyến bay theo quy ước hàng năm khi để trống")
     void create_boTrongSoHieu_tuSinhTheoQuyUocHangNam() {
         Airline airline = airline(1L, "9G");
         Aircraft aircraft = aircraft(3L, "9G-A320-01", 180);
@@ -169,6 +173,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("create: tái sử dụng đúng số hiệu của chuyến cùng tuyến, cùng khung giờ")
     void create_cungTuyenCungGio_taiDungDungSoHieu() {
         Airline airline = airline(1L, "9G");
         Aircraft aircraft = aircraft(3L, "9G-A320-01", 180);
@@ -201,6 +206,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("create: chặn tạo chuyến bay khi sân bay đi trùng sân bay đến (1006)")
     void create_sanBayDiTrungSanBayDen_nem1006() {
         FlightRequest req = new FlightRequest(
                 "VN165", 1L, 3L, 1L, 1L,
@@ -214,6 +220,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("create: từ chối gán máy bay chưa đủ sơ đồ ghế theo sức chứa (1006)")
     void create_mayBayChuaDuSoDoGhe_nem1006() {
         Airline vn = airline(1L, "VN");
         Aircraft aircraft = aircraft(3L, "VN-A321-05", 180);
@@ -234,6 +241,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("create: ném DuplicateResourceException (1005) khi trùng số hiệu và giờ khởi hành")
     void create_trungSoHieuVaGioKhoiHanh_nem1005() {
         when(flightRepository.existsByFlightNumberIgnoreCaseAndScheduledDepartureAndIsDeletedFalse(any(), any()))
                 .thenReturn(true);
@@ -249,7 +257,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void activate_coGiaVe_tuDongSinhTonGheVaChuyenSangOpenScheduled() {
+    @DisplayName("activate: kích hoạt mở bán tự động sinh tồn ghế và chuyển OPEN / SCHEDULED")
+    void activate_daCoGiaVe_sinhTonGheVaChuyenOpenScheduled() {
         Flight flight = existingFlight(55L, "VN165");
         when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
         when(flightFareRepository.existsByFlightId(55L)).thenReturn(true);
@@ -264,6 +273,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("activate: chặn mở bán chuyến bay khi chưa cấu hình giá vé (1006)")
     void activate_chuaCoGiaVe_nem1006() {
         Flight flight = existingFlight(55L, "VN165");
         when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
@@ -275,6 +285,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("update: không cho phép đổi máy bay khi chuyến đã có hành khách đặt chỗ (1006)")
     void update_doiMayBayKhiDaCoBooking_nem1006() {
         Flight flight = existingFlight(55L, "VN165");
         when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
@@ -292,6 +303,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("update: bắt buộc nhập lý do khi chuyển trạng thái chậm chuyến DELAYED")
     void update_chamChuyenThieuLyDo_nemBusinessException() {
         Flight flight = existingFlight(55L, "9G77_20261125");
         when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
@@ -313,6 +325,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("update: chậm chuyến có lý do sẽ lưu statusReason và gửi thông báo cho khách cùng nhân viên")
     void update_chamChuyenCoLyDo_luuLyDoVaGuiThongBaoDungLinkVaLyDo() {
         Flight flight = existingFlight(55L, "9G77_20261125");
         flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
@@ -359,6 +372,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("update: hủy chuyến có lý do sẽ tự động đóng bán và thông báo kèm lý do")
     void update_huyChuyenCoLyDo_dongBanVaGuiThongBaoKemLyDo() {
         Flight flight = existingFlight(55L, "9G77_20261125");
         flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
@@ -390,6 +404,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("update: đổi ngày khởi hành tự động cập nhật hậu tố ngày trên số hiệu chuyến")
     void update_doiNgayKhoiHanh_tuCapNhatHauToNgaySoHieu() {
         Flight flight = existingFlight(55L, "9G77_20260701");
         flight.setOperationStatus(FlightOperationStatus.DRAFT);
@@ -414,6 +429,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("update: chặn chỉnh giờ bay khi chuyến đang mở bán hoặc đã có khách đặt chỗ")
     void update_dangMoBanHoacDaCoKhach_chanChinhGioBay() {
         Flight openFlight = existingFlight(55L, "VN165_20261205");
         openFlight.setOperationStatus(FlightOperationStatus.SCHEDULED);
@@ -443,7 +459,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void update_trangThaiVanHanhBoarding_guiThongBaoChoKhachVaAdminStaff() {
+    @DisplayName("update: chuyển sang BOARDING gửi thông báo Đang lên tàu tới khách và nhân viên")
+    void update_chuyenTrangThaiBoarding_guiThongBaoChoKhachVaStaff() {
         Flight flight = existingFlight(55L, "9G77_20261125");
         flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
         flight.setSalesStatus(SalesStatus.OPEN);
@@ -494,7 +511,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void update_chuyenTrangThaiSaiVongDoiHoacChuaDenGio_nemBusinessException() {
+    @DisplayName("update: chặn chuyển trạng thái nhảy cóc vòng đời hoặc kích hoạt quá sớm trước giờ bay")
+    void update_saiVongDoiHoacChuaDenGio_nemBusinessException() {
         Flight scheduledFuture = existingFlight(55L, "9G77_20261225");
         scheduledFuture.setOperationStatus(FlightOperationStatus.SCHEDULED);
         scheduledFuture.setSalesStatus(SalesStatus.OPEN);
@@ -544,7 +562,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void create_truyenTrangThaiKhacDraft_nemBusinessException() {
+    @DisplayName("create: từ chối tạo mới nếu truyền trạng thái vận hành khác DRAFT")
+    void create_trangThaiKhacDraft_nemBusinessException() {
         FlightRequest req = new FlightRequest(
                 "VN165", 1L, 3L, 1L, 3L,
                 LocalDateTime.of(2026, 12, 5, 8, 0),
@@ -557,6 +576,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("create: tạo chuyến bay bổ sung cùng giờ chuyến gốc sẽ sinh số hiệu mới độc lập")
     void create_chuyenBoSungCungGioChuyenGoc_sinhSoHieuMoiKhacChuyenGoc() {
         Airline airline = airline(1L, "9G");
         Aircraft aircraft = aircraft(3L, "9G-A320-02", 180);
@@ -606,7 +626,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void create_chuyenBoSungKhacNgayHoacKhacTuyenHoacLongCap_nemBusinessException() {
+    @DisplayName("create: chuyến bay bổ sung phải cùng ngày, cùng tuyến và không lồng quá cấp 1")
+    void create_chuyenBoSungSaiNgayTuyenHoacLongCap_nemBusinessException() {
         Flight parent = existingFlight(10L, "VN165_20261205");
         parent.setOperationStatus(FlightOperationStatus.SCHEDULED);
         parent.setSalesStatus(SalesStatus.OPEN);
@@ -651,7 +672,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void create_gioDenQuaNgayHoacQua4Gio_nemBusinessException() {
+    @DisplayName("create: chặn chuyến bay nội địa có giờ đến qua ngày hoặc vượt quá 240 phút")
+    void create_gioDenQuaNgayHoacQua240Phut_nemBusinessException() {
         // Ngày đến sau ngày khởi hành (bay qua ngày)
         assertThatThrownBy(() -> service.create(new FlightRequest(
                 null, 1L, 3L, 1L, 3L,
@@ -672,7 +694,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void update_chuaMoBanChiChoPhepHuyChuyen() {
+    @DisplayName("update: chuyến chưa mở bán chỉ cho phép chuyển sang CANCELLED, chặn DELAYED")
+    void update_chuyenChuaMoBan_chiChoPhepHuyChuyen() {
         Flight closedFlight = existingFlight(55L, "VN165_20261205");
         closedFlight.setOperationStatus(FlightOperationStatus.SCHEDULED);
         closedFlight.setSalesStatus(SalesStatus.CLOSED);
@@ -702,7 +725,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void create_chuyenBoSungChuyenGocChuaMoBanHoacChuaDu95PhanTram_nemBusinessException() {
+    @DisplayName("create: từ chối mở chuyến bổ sung khi chuyến gốc chưa mở bán hoặc lấp đầy dưới 95%")
+    void create_chuyenGocChuaMoBanHoacDuoi95PhanTram_nemBusinessException() {
         Flight parent = existingFlight(10L, "VN165_20261205");
         parent.setOperationStatus(FlightOperationStatus.SCHEDULED);
         parent.setSalesStatus(SalesStatus.CLOSED);
@@ -736,7 +760,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void getRouteDuration_tinhThoiGianBayDuKienTheoChang() {
+    @DisplayName("getRouteDuration: ước lượng thời gian bay dự kiến và ngưỡng cảnh báo theo chặng")
+    void getRouteDuration_capSanBayHopLe_tinhThoiGianBayDuKien() {
         when(airportRepository.findById(1L)).thenReturn(Optional.of(airport(1L, "HAN")));
         when(airportRepository.findById(2L)).thenReturn(Optional.of(airport(2L, "SGN")));
 
@@ -747,7 +772,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void update_chuyenSangDepartedHoacArrived_tuDongDongBan() {
+    @DisplayName("update: tự động đóng bán (CLOSED) khi chuyến chuyển sang DEPARTED hoặc ARRIVED")
+    void update_chuyenDepartedHoacArrived_tuDongDongBan() {
         Flight flight = existingFlight(55L, "VN165_20261205");
         flight.setOperationStatus(FlightOperationStatus.BOARDING);
         flight.setSalesStatus(SalesStatus.OPEN);
@@ -772,7 +798,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void update_daCoBookingMaDoiTuyenVaChuyenKetThuc_nemBusinessException() {
+    @DisplayName("update: chặn đổi tuyến bay khi đã có booking và chặn sửa chuyến đã ARRIVED")
+    void update_doiTuyenCoBookingHoacChuyenKetThuc_nemBusinessException() {
         Flight flight = existingFlight(55L, "VN165_20261205");
         flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
         when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
@@ -797,7 +824,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void list_locSeatFilterLowSeatsVaXepHangAvailableSeatsAsc_traDungThuTu() {
+    @DisplayName("list: lọc bộ lọc ghế LOW_SEATS và sắp xếp theo available_seats tăng dần đúng thứ tự")
+    void list_locLowSeatsVaSapXepAvailableAsc_traDungThuTu() {
         Flight f1 = existingFlight(55L, "VN165");
         Flight f2 = existingFlight(56L, "VN166");
 
@@ -846,7 +874,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void search_locChuyenDuGheVaTraGiaThapNhat() {
+    @DisplayName("search: lọc bỏ hạng vé không đủ ghế theo số khách và trả giá thấp nhất")
+    void search_locChuyenDuGhe_traVeHangVeVaGiaThapNhat() {
         Flight flight = existingFlight(55L, "VN165");
         flight.setSalesStatus(SalesStatus.OPEN);
         flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
@@ -879,7 +908,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void search_ngayQuaKhu_nem1001() {
+    @DisplayName("search: từ chối tìm kiếm chuyến bay cho ngày trong quá khứ (1001)")
+    void search_ngayTrongQuaKhu_nem1001() {
         LocalDate yesterday = LocalDate.now().minusDays(1);
 
         assertThatThrownBy(() -> service.search(1L, 3L, yesterday, 1, TripType.ONE_WAY))
@@ -888,6 +918,7 @@ class FlightServiceTest {
     }
 
     @Test
+    @DisplayName("search: tìm kiếm ngày hôm nay chỉ lọc chuyến khởi hành từ thời điểm hiện tại trở đi")
     void search_ngayHomNay_chiTimTuThoiDiemHienTai() {
         LocalDate today = LocalDate.now();
         when(flightRepository.findOpenFlightsForSearch(any(), any(), any(), any()))
@@ -906,7 +937,8 @@ class FlightServiceTest {
     }
 
     @Test
-    void getPublicById_khongLoDanhSachHanhKhach() {
+    @DisplayName("getPublicById: API chi tiết chuyến công khai không làm lộ danh sách hành khách")
+    void getPublicById_chiTietCongKhai_khongLoDanhSachHanhKhach() {
         Flight flight = existingFlight(55L, "VN165");
         flight.setSalesStatus(SalesStatus.OPEN);
         flight.setOperationStatus(FlightOperationStatus.SCHEDULED);
@@ -921,7 +953,8 @@ class FlightServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void list_napSeatCapacityVaAvailableSeatsBang1CauQueryKhongN1() {
+    @DisplayName("list: nạp seatCapacity và availableSeats bằng 1 câu query gom nhóm, tránh N+1")
+    void list_nhieuChuyenBay_napTonGhe1CauQueryKhongN1() {
         Flight f1 = existingFlight(55L, "VN165");
         Flight f2 = existingFlight(56L, "VN166"); // chưa sinh flight_seats → fallback aircraft.seatCapacity (180)
 

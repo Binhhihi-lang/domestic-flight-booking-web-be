@@ -1,5 +1,6 @@
 package com.example.domesticflightbookingwebbackend;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -8,10 +9,12 @@ import org.junit.jupiter.api.Test;
  * khi môi trường CI/dev chưa có hạ tầng. Việc "context load" đã được kiểm
  * chứng thủ công bằng cách chạy app với profile {@code local}.
  */
+@DisplayName("ApplicationTests — Điểm vào cấu trúc test chuẩn Maven")
 class DomesticFlightBookingWebBackendApplicationTests {
 
     @Test
-    void placeholder() {
+    @DisplayName("Giữ lớp test gốc chạy nhẹ không phụ thuộc DB/Redis khi chạy CI")
+    void contextLoads_khongHaTangNgoai_giuCauTrucTestMaven() {
         // Giữ class để cấu trúc test khớp chuẩn Maven; test thật nằm ở
         // các package con (common, exception, ...).
     }

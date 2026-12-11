@@ -6,6 +6,7 @@ import com.example.domesticflightbookingwebbackend.entity.User;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -13,6 +14,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@DisplayName("JwtService — Sinh và đọc Slim JWT Access/Refresh Token")
 class JwtServiceTest {
 
     private static final String SIGNER_KEY = "test-secret-key-that-is-long-enough-for-hs256-1234567890";
@@ -27,7 +29,8 @@ class JwtServiceTest {
     }
 
     @Test
-    void accessToken_mangDuClaimTheoHopDong() throws Exception {
+    @DisplayName("generateAccessToken: mang đầy đủ các claim chuẩn sub, type, jti, roles, iat, exp")
+    void generateAccessToken_userHopLe_mangDuClaimTheoHopDong() throws Exception {
         String token = jwtService.generateAccessToken(user);
 
         JWTClaimsSet claims = SignedJWT.parse(token).getJWTClaimsSet();
@@ -42,7 +45,8 @@ class JwtServiceTest {
 
     /** Slim JWT: quyền đọc từ Redis/DB, không nằm trong token. */
     @Test
-    void accessToken_khongChuaPermissionsVaEmail() throws Exception {
+    @DisplayName("generateAccessToken: tuân thủ Slim JWT, không nhồi permissions và email vào token")
+    void generateAccessToken_slimJwt_khongChuaPermissionsVaEmail() throws Exception {
         JWTClaimsSet claims = SignedJWT.parse(jwtService.generateAccessToken(user)).getJWTClaimsSet();
 
         assertThat(claims.getClaims()).doesNotContainKeys("permissions", "email");
@@ -51,7 +55,8 @@ class JwtServiceTest {
     }
 
     @Test
-    void refreshToken_cungKhongChuaPermissions() throws Exception {
+    @DisplayName("generateRefreshToken: không chứa permissions và email trong payload")
+    void generateRefreshToken_slimJwt_khongChuaPermissionsVaEmail() throws Exception {
         JWTClaimsSet claims = SignedJWT.parse(jwtService.generateRefreshToken(user)).getJWTClaimsSet();
 
         assertThat(claims.getClaims()).doesNotContainKeys("permissions", "email");
@@ -59,12 +64,14 @@ class JwtServiceTest {
 
     /** Token gọn: header + payload + chữ ký vẫn dưới 400 ký tự dù user có nhiều quyền. */
     @Test
-    void accessToken_gonDuoi400KyTu() {
+    @DisplayName("generateAccessToken: giữ độ dài JWT gọn dưới 400 ký tự")
+    void generateAccessToken_userCoNhieuQuyen_tokenGonDuoi400KyTu() {
         assertThat(jwtService.generateAccessToken(user).length()).isLessThan(400);
     }
 
     @Test
-    void refreshToken_coTypeRefreshVaHanDaiHon() throws Exception {
+    @DisplayName("generateRefreshToken: gán đúng type=refresh và thời hạn dài hơn Access Token")
+    void generateRefreshToken_taoTokenMoi_coTypeRefreshVaHanDaiHonAccess() throws Exception {
         String token = jwtService.generateRefreshToken(user);
 
         JWTClaimsSet claims = SignedJWT.parse(token).getJWTClaimsSet();
@@ -76,7 +83,8 @@ class JwtServiceTest {
     }
 
     @Test
-    void remainingSeconds_giamDanVaKhongAm() throws Exception {
+    @DisplayName("remainingSeconds: thời gian sống còn lại nằm trong khoảng [0, TTL]")
+    void remainingSeconds_accessTokenConHan_namTrongKhoangKhongAm() throws Exception {
         String token = jwtService.generateAccessToken(user);
         SignedJWT parsed = jwtService.parse(token);
 
@@ -86,7 +94,8 @@ class JwtServiceTest {
     }
 
     @Test
-    void generateRefreshTokenWithExpiry_giuNguyenHanTuyetDoi() throws Exception {
+    @DisplayName("generateRefreshTokenWithExpiry: xoay vòng refresh token nhưng giữ nguyên hạn tuyệt đối")
+    void generateRefreshTokenWithExpiry_lamMoiToken_giuNguyenHanTuyetDoi() throws Exception {
         String first = jwtService.generateRefreshToken(user);
         SignedJWT firstParsed = jwtService.parse(first);
         var originalExpiry = firstParsed.getJWTClaimsSet().getExpirationTime();
@@ -98,7 +107,8 @@ class JwtServiceTest {
     }
 
     @Test
-    void moiTokenCoJtiKhacNhau() throws Exception {
+    @DisplayName("generateAccessToken: mỗi lần sinh token tạo ra một jti duy nhất khác nhau")
+    void generateAccessToken_goiNhieuLan_moiTokenCoJtiKhacNhau() throws Exception {
         String t1 = jwtService.generateAccessToken(user);
         String t2 = jwtService.generateAccessToken(user);
 

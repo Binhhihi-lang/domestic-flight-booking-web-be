@@ -24,6 +24,7 @@ import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Page;
@@ -40,10 +41,12 @@ import static org.mockito.Mockito.when;
 
 /** Kiểm tra 5 bộ lọc danh sách Admin (status, manufacturer, seat_class) được áp dụng vào Specification. */
 @SuppressWarnings({"unchecked", "rawtypes"})
+@DisplayName("AdminMasterDataFilter — Kiểm tra bộ lọc Specification cho danh mục quản trị")
 class AdminMasterDataFilterTest {
 
     @Test
-    void cityService_locTheoStatus() {
+    @DisplayName("CityService.list: áp dụng bộ lọc trạng thái status vào Specification")
+    void cityList_locTheoStatus_taoPredicateDung() {
         CityRepository repo = mock(CityRepository.class);
         when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
         CityService service = new CityService(repo, new CityMapper());
@@ -69,7 +72,8 @@ class AdminMasterDataFilterTest {
     }
 
     @Test
-    void airportService_locTheoStatus() {
+    @DisplayName("AirportService.list: áp dụng bộ lọc trạng thái status ACTIVE vào Specification")
+    void airportList_locTheoStatus_taoPredicateDung() {
         AirportRepository repo = mock(AirportRepository.class);
         when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
         AirportService service = new AirportService(repo, mock(CityRepository.class), new AirportMapper(new CityMapper()));
@@ -95,7 +99,8 @@ class AdminMasterDataFilterTest {
     }
 
     @Test
-    void aircraftService_locTheoStatusVaManufacturerLikeIgnoreCase() {
+    @DisplayName("AircraftService.list: lọc kết hợp status và manufacturer theo LIKE không phân biệt hoa thường")
+    void aircraftList_locTheoStatusVaManufacturer_taoPredicateLikeIgnoreCase() {
         AircraftRepository repo = mock(AircraftRepository.class);
         when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
         AircraftService service = new AircraftService(repo, new AircraftMapper());
@@ -127,7 +132,8 @@ class AdminMasterDataFilterTest {
     }
 
     @Test
-    void seatTypeService_locTheoSeatClassVaStatus() {
+    @DisplayName("SeatTypeService.list: lọc kết hợp seat_class và status trong Specification")
+    void seatTypeList_locTheoSeatClassVaStatus_taoPredicateDung() {
         SeatTypeRepository repo = mock(SeatTypeRepository.class);
         when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
         SeatTypeService service = new SeatTypeService(repo, mock(AircraftSeatRepository.class), new SeatTypeMapper());
@@ -156,7 +162,8 @@ class AdminMasterDataFilterTest {
     }
 
     @Test
-    void newsCategoryService_locTheoStatus() {
+    @DisplayName("NewsCategoryService.list: áp dụng bộ lọc trạng thái status vào Specification")
+    void newsCategoryList_locTheoStatus_taoPredicateDung() {
         NewsCategoryRepository repo = mock(NewsCategoryRepository.class);
         when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
         NewsCategoryService service = new NewsCategoryService(repo, mock(NewsCategoryMappingRepository.class));

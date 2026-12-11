@@ -9,6 +9,7 @@ import com.example.domesticflightbookingwebbackend.repository.UserRepository;
 import com.example.domesticflightbookingwebbackend.repository.redis.RefreshTokenRepository;
 import com.example.domesticflightbookingwebbackend.security.UserDetailsServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** Test ràng buộc ADMIN không xóa ADMIN (chốt 14/10/2026, vá ở cụm 9). */
+@DisplayName("UserService — Bảo vệ tài khoản ADMIN và xóa mềm người dùng")
 class UserServiceTest {
 
     private UserRepository userRepository;
@@ -54,7 +56,8 @@ class UserServiceTest {
     }
 
     @Test
-    void xoaAdmin_nem1006() {
+    @DisplayName("delete: từ chối xóa mềm tài khoản có vai trò ADMIN (lỗi nghiệp vụ 1006)")
+    void delete_taiKhoanAdmin_nem1006VaKhongLuu() {
         when(userRepository.findById(9L)).thenReturn(Optional.of(user("ADMIN")));
 
         assertThatThrownBy(() -> service.delete(9L))
@@ -65,7 +68,8 @@ class UserServiceTest {
     }
 
     @Test
-    void xoaStaff_thanhCong() {
+    @DisplayName("delete: cho phép vô hiệu hóa và xóa mềm tài khoản nhân viên STAFF")
+    void delete_taiKhoanStaff_xoaMemThanhCong() {
         User staff = user("STAFF");
         when(userRepository.findById(9L)).thenReturn(Optional.of(staff));
 
@@ -77,7 +81,8 @@ class UserServiceTest {
     }
 
     @Test
-    void xoaCustomer_thanhCong() {
+    @DisplayName("delete: cho phép vô hiệu hóa và xóa mềm tài khoản khách hàng CUSTOMER")
+    void delete_taiKhoanCustomer_xoaMemThanhCong() {
         User customer = user("CUSTOMER");
         when(userRepository.findById(9L)).thenReturn(Optional.of(customer));
 

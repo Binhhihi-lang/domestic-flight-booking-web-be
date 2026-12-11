@@ -13,6 +13,7 @@ import com.example.domesticflightbookingwebbackend.repository.BookingSegmentRepo
 import com.example.domesticflightbookingwebbackend.repository.FareClassRepository;
 import com.example.domesticflightbookingwebbackend.repository.FareRuleRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -27,6 +28,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@DisplayName("FareRuleService — Quản lý quy định hoàn vé và phiên bản quy tắc")
 class FareRuleServiceTest {
 
     private FareRuleRepository fareRuleRepository;
@@ -44,7 +46,8 @@ class FareRuleServiceTest {
     }
 
     @Test
-    void create_tuDongTangVersion() {
+    @DisplayName("create: tự động tăng số phiên bản (version) khi tạo quy định hoàn vé mới")
+    void create_hangVeDaCoPhienBan_tuDongTangVersion() {
         FareClass fc = fareClass(3L, "VN_ECON_FLEX");
         when(fareClassRepository.findById(3L)).thenReturn(Optional.of(fc));
         when(fareRuleRepository.findMaxVersion(3L)).thenReturn(2);
@@ -64,6 +67,7 @@ class FareRuleServiceTest {
     }
 
     @Test
+    @DisplayName("create: ném BusinessException (1006) khi không cho hoàn vé nhưng phần trăm hoàn > 0")
     void create_khongHoanMaPhanTramLonHon0_nem1006() {
         FareRuleRequest req = new FareRuleRequest(
                 3L, false, 0, new BigDecimal("50"), "Sai logic", null, "ACTIVE");
@@ -73,6 +77,7 @@ class FareRuleServiceTest {
     }
 
     @Test
+    @DisplayName("update: chặn sửa quy định hoàn vé đã có đơn đặt chỗ tham chiếu (1006)")
     void update_daCoDatChoThamChieu_nem1006() {
         FareRule existing = new FareRule();
         existing.setId(7L);
@@ -87,6 +92,7 @@ class FareRuleServiceTest {
     }
 
     @Test
+    @DisplayName("delete: chặn xóa quy định hoàn vé đã có đơn đặt chỗ tham chiếu (1006)")
     void delete_daCoDatChoThamChieu_nem1006() {
         FareRule existing = new FareRule();
         existing.setId(7L);
@@ -98,7 +104,8 @@ class FareRuleServiceTest {
     }
 
     @Test
-    void listPublic_chiTraPhienBanMoiNhatChoMoiHangVeActive() {
+    @DisplayName("listPublic: chỉ trả về phiên bản quy định hoàn vé mới nhất của từng hạng vé đang hoạt động")
+    void listPublic_nhieuPhienBan_chiTraPhienBanMoiNhatDangActive() {
         FareClass fc = fareClass(3L, "VN_ECON_FLEX");
         fc.setSeatClass(SeatClass.ECONOMY);
         fc.getAirline().setAirlineName("Vietnam Airlines");

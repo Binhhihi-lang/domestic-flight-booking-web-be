@@ -28,6 +28,7 @@ import com.example.domesticflightbookingwebbackend.repository.PassengerRepositor
 import com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository;
 import com.example.domesticflightbookingwebbackend.service.mail.MailService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -45,6 +46,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("ETicketService — Phát hành vé điện tử, bảo vệ IDOR và xác thực QR")
 class ETicketServiceTest {
 
     private ETicketRepository eTicketRepository;
@@ -74,7 +76,8 @@ class ETicketServiceTest {
     }
 
     @Test
-    void issueForBooking_phatHanhVeChoCaNguoiLonVaEmBeKhongGhe_kemGuiEmail() {
+    @DisplayName("issueForBooking: phát hành vé điện tử cho người lớn có ghế và em bé không ghế kèm email xác nhận")
+    void issueForBooking_nguoiLonVaEmBe_phatHanhVeVaGuiEmail() {
         Booking booking = booking(1049L, 1L);
         Flight flight = flight(55L, "VN165");
         BookingSegment seg = segment(500L, booking, flight);
@@ -128,6 +131,7 @@ class ETicketServiceTest {
     }
 
     @Test
+    @DisplayName("listByBooking: chặn khách hàng khác truy cập danh sách vé (chống IDOR — 1003)")
     void listByBooking_khachHangKhacTruyCap_nem1003ChongIdor() {
         Booking booking = booking(1049L, 2L); // Chủ sở hữu là userId=2
         when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
@@ -139,7 +143,8 @@ class ETicketServiceTest {
     }
 
     @Test
-    void listByBooking_staffHoacChuSoHuu_traDanhSachVe() {
+    @DisplayName("listByBooking: chủ sở hữu đơn đặt vé xem được danh sách vé điện tử")
+    void listByBooking_chuSoHuuHopLe_traVeDanhSachVe() {
         Booking booking = booking(1049L, 1L);
         Flight flight = flight(55L, "VN165");
         BookingSegment seg = segment(500L, booking, flight);
@@ -163,7 +168,8 @@ class ETicketServiceTest {
     }
 
     @Test
-    void verifyByTicketCode_hopLe_traThongTinXacThucAnToan() {
+    @DisplayName("verifyByTicketCode: tra cứu mã vé hợp lệ trả về thông tin xác thực QR công khai")
+    void verifyByTicketCode_maVeHopLe_traThongTinXacThucAnToan() {
         Booking booking = booking(1049L, 1L);
         Flight flight = flight(55L, "VN165");
         BookingSegment seg = segment(500L, booking, flight);
@@ -189,7 +195,8 @@ class ETicketServiceTest {
     }
 
     @Test
-    void verifyByTicketCode_khongTonTai_nem404() {
+    @DisplayName("verifyByTicketCode: mã vé không tồn tại ném ResourceNotFoundException (404)")
+    void verifyByTicketCode_maVeKhongTonTai_nem404() {
         when(eTicketRepository.findByTicketCodeIgnoreCase("999-0000000")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.verifyByTicketCode("999-0000000"))

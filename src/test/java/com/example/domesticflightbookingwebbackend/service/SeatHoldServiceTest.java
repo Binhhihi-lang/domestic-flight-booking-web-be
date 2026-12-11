@@ -27,6 +27,7 @@ import com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository
 import com.example.domesticflightbookingwebbackend.repository.UserVoucherRepository;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -46,6 +47,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("SeatHoldService — Giữ ghế chống trùng 3 lớp Redis/Atomic SQL, giải phóng quá hạn và confirmAll")
 class SeatHoldServiceTest {
 
     private SeatHoldRepository seatHoldRepository;
@@ -93,7 +95,8 @@ class SeatHoldServiceTest {
     }
 
     @Test
-    void hold_hopLe_giuGheThanhCong3LopVaCongPhuThu() {
+    @DisplayName("hold: giữ ghế thành công qua 3 lớp chống trùng và cộng phụ thu vào booking")
+    void hold_gheTrongHopLe_giuGheThanhCongVaCongPhuThu() {
         Booking booking = booking(100L, 1L);
         Passenger passenger = passenger(200L, booking, PassengerType.ADULT);
         Flight flight = flight(55L, "VN165");
@@ -125,6 +128,7 @@ class SeatHoldServiceTest {
     }
 
     @Test
+    @DisplayName("hold: chặn người khác giữ ghế cho đơn đặt vé (chống IDOR — 1003)")
     void hold_khongPhaiChuSoHuuBooking_nem1003ChongIdor() {
         Booking booking = booking(100L, 1L); // Chủ sở hữu là userId=1
         when(bookingRepository.findWithUserById(100L)).thenReturn(Optional.of(booking));
@@ -136,7 +140,8 @@ class SeatHoldServiceTest {
     }
 
     @Test
-    void hold_emBeInfant_nem1006() {
+    @DisplayName("hold: từ chối giữ ghế riêng cho hành khách em bé INFANT (1006)")
+    void hold_hanhKhachInfant_nem1006() {
         Booking booking = booking(100L, 1L);
         Passenger infant = passenger(201L, booking, PassengerType.INFANT);
 
@@ -149,7 +154,8 @@ class SeatHoldServiceTest {
     }
 
     @Test
-    void hold_saiKhoangMuaVePhoThongChonGheThuongGia_nem1006() {
+    @DisplayName("hold: chặn chọn ghế khoang Business khi đặt vé hạng Economy (1006)")
+    void hold_saiKhoangHangVe_nem1006() {
         Booking booking = booking(100L, 1L);
         Passenger passenger = passenger(200L, booking, PassengerType.ADULT);
         Flight flight = flight(55L, "VN165");
@@ -167,7 +173,8 @@ class SeatHoldServiceTest {
     }
 
     @Test
-    void hold_redisLockDangBiGiuBoiNguoiKhac_nem1006() {
+    @DisplayName("hold: từ chối khi Redis distributed lock của ghế đang bị khách khác giữ")
+    void hold_redisLockDangBiGiu_nem1006() {
         Booking booking = booking(100L, 1L);
         Passenger passenger = passenger(200L, booking, PassengerType.ADULT);
         Flight flight = flight(55L, "VN165");
@@ -187,7 +194,8 @@ class SeatHoldServiceTest {
     }
 
     @Test
-    void releaseExpired_quanhQuetVaGiaiPhongBookingQuaHan15Phut() {
+    @DisplayName("releaseExpired: quét và giải phóng ghế của đơn quá hạn 15 phút, chuyển booking EXPIRED")
+    void releaseExpired_bookingQuaHan15Phut_nhaGheVaChuyenExpired() {
         Booking expiredBooking = booking(100L, 1L);
         expiredBooking.setPaymentExpiresAt(LocalDateTime.now().minusMinutes(1));
         Flight flight = flight(55L, "VN165");
@@ -218,7 +226,7 @@ class SeatHoldServiceTest {
     }
 
     @Test
-    @org.junit.jupiter.api.DisplayName("Quét hết hạn: đơn PENDING_PAYMENT quá 15 phút dù chưa giữ ghế vẫn chuyển ngay sang EXPIRED")
+    @DisplayName("releaseExpired: đơn PENDING_PAYMENT quá 15 phút dù chưa giữ ghế vẫn chuyển ngay sang EXPIRED")
     void releaseExpired_donChuaGiuGheQuaHan15Phut_chuyenNgaySangExpired() {
         Booking expiredBooking = booking(101L, 1L);
         expiredBooking.setPaymentExpiresAt(LocalDateTime.now().minusMinutes(1));
@@ -241,7 +249,7 @@ class SeatHoldServiceTest {
     }
 
     @Test
-    @org.junit.jupiter.api.DisplayName("Giữ ghế: từ chối khi đơn PENDING_PAYMENT đã quá hạn 15 phút")
+    @DisplayName("hold: từ chối khi đơn PENDING_PAYMENT đã quá hạn 15 phút")
     void hold_donDaQuaHan15Phut_nemBusinessException() {
         Booking expiredBooking = booking(102L, 1L);
         expiredBooking.setPaymentExpiresAt(LocalDateTime.now().minusSeconds(10));
@@ -259,7 +267,8 @@ class SeatHoldServiceTest {
     }
 
     @Test
-    void confirmAll_autoAssignsMissingSeatsWithoutSavingAStaleManagedSeat() {
+    @DisplayName("confirmAll: tự gán ghế trống bằng atomic update mà không save đè entity stale")
+    void confirmAll_khachChuaChonGhe_tuGanGheBangAtomicKhongSaveDe() {
         Booking booking = booking(100L, 1L);
         Passenger passenger = passenger(200L, booking, PassengerType.ADULT);
         Flight flight = flight(55L, "VN165");
