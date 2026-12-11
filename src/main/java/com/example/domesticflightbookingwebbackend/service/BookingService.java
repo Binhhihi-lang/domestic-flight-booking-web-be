@@ -762,12 +762,6 @@ public class BookingService {
             paxCountByBooking.merge(p.getBooking().getId(), 1, Integer::sum);
         }
 
-        Set<Long> holdingBookingIds = new HashSet<>();
-        for (SeatHold hold : seatHoldRepository.findByBookingIdInAndStatusIn(
-                bookingIds, List.of(SeatHoldStatus.HOLD, SeatHoldStatus.CONFIRMED))) {
-            holdingBookingIds.add(hold.getBooking().getId());
-        }
-
         return PageMapper.toPageData(page, b -> {
             User u = b.getUser();
             List<BookingSummaryResponse.SegmentSummary> segSummaries = segmentsByBooking
@@ -794,7 +788,7 @@ public class BookingService {
                     b.getTotalAmount(),
                     b.getCurrency(),
                     b.getPaymentExpiresAt(),
-                    paymentExpiresInSeconds(b, holdingBookingIds.contains(b.getId())),
+                    paymentExpiresInSeconds(b),
                     b.getCancelledAt(),
                     b.getCancelReason(),
                     b.getCreatedAt(),
@@ -949,8 +943,7 @@ public class BookingService {
                 booking.getTotalAmount(),
                 booking.getCurrency(),
                 booking.getPaymentExpiresAt(),
-                paymentExpiresInSeconds(booking,
-                        holds.stream().anyMatch(h -> h.getStatus() != SeatHoldStatus.RELEASED)),
+                paymentExpiresInSeconds(booking),
                 booking.getCancelledAt(),
                 booking.getCancelReason(),
                 booking.getCreatedAt(),
@@ -971,10 +964,15 @@ public class BookingService {
     private void enforcePendingBookingLimits(Long userId) {
         List<Booking> pending = bookingRepository.findByUserIdAndStatus(userId, BookingStatus.PENDING_PAYMENT);
         LocalDateTime now = LocalDateTime.now();
-        // Đơn đã quá hạn coi như sắp bị job chuyển EXPIRED — không tính vào hạn mức.
-        List<Booking> active = pending.stream()
-                .filter(b -> b.getPaymentExpiresAt() == null || b.getPaymentExpiresAt().isAfter(now))
-                .toList();
+        List<Booking> active = new ArrayList<>();
+        for (Booking b : pending) {
+            if (b.getPaymentExpiresAt() != null && !b.getPaymentExpiresAt().isAfter(now)) {
+                // Đơn đã quá hạn 15 phút nhưng job định kỳ chưa kịp quét -> chuyển EXPIRED ngay để không chặn đơn mới.
+                seatHoldService.expireBooking(b, now);
+            } else {
+                active.add(b);
+            }
+        }
         if (active.size() < maxPendingPerUser) {
             return;
         }
@@ -986,10 +984,9 @@ public class BookingService {
                 + ". Vui lòng thanh toán hoặc hủy đơn đó trước khi đặt đơn mới.");
     }
 
-    /** Số giây còn lại tới hạn giữ chỗ (chỉ trả khi đơn đang thực sự giữ ghế). */
-    private Long paymentExpiresInSeconds(Booking booking, boolean hasActiveHolds) {
-        if (!hasActiveHolds
-                || booking.getStatus() != BookingStatus.PENDING_PAYMENT
+    /** Số giây còn lại tới hạn thanh toán 15 phút của đơn đang ở trạng thái PENDING_PAYMENT. */
+    private Long paymentExpiresInSeconds(Booking booking) {
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT
                 || booking.getPaymentExpiresAt() == null) {
             return null;
         }

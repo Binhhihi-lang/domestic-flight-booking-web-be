@@ -27,6 +27,7 @@ public enum ErrorCode {
     BUSINESS_RULE_VIOLATION(1006, "Vi phạm quy tắc nghiệp vụ", HttpStatus.CONFLICT),
     INVALID_CREDENTIALS(1007, "Email hoặc mật khẩu không đúng", HttpStatus.BAD_REQUEST),
     ACCOUNT_INACTIVE(1008, "Tài khoản đã bị vô hiệu hóa", HttpStatus.FORBIDDEN),
+    TOO_MANY_REQUESTS(1009, "Bạn gửi yêu cầu quá nhanh, vui lòng thử lại sau", HttpStatus.TOO_MANY_REQUESTS),
     INTERNAL_ERROR(9999, "Lỗi hệ thống, vui lòng thử lại sau", HttpStatus.INTERNAL_SERVER_ERROR);
 
     int code;

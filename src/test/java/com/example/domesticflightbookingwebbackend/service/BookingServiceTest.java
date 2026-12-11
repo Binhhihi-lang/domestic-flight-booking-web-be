@@ -175,7 +175,78 @@ class BookingServiceTest {
         assertThat(res.totalAmount()).isEqualByComparingTo("1290000.00");
         assertThat(res.paymentExpiresAt()).isAfter(LocalDateTime.now().plusMinutes(14));
         assertThat(res.paymentExpiresAt()).isBefore(LocalDateTime.now().plusMinutes(16));
+        assertThat(res.paymentExpiresInSeconds()).isNotNull().isPositive();
         assertThat(res.agencyContact().hotline()).isEqualTo("1900 1234");
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("Tạo đơn mới: tự động chuyển đơn chờ thanh toán đã quá hạn 15 phút sang EXPIRED và cho phép đặt đơn mới")
+    void create_donChoThanhToanCuDaQuaHan15Phut_chuyenExpiredVaTaoDonMoi() {
+        User u = user(1L);
+        Booking overdue = new Booking();
+        overdue.setId(900L);
+        overdue.setBookingCode("OLD999");
+        overdue.setOrderCode("DH1700000000999");
+        overdue.setStatus(BookingStatus.PENDING_PAYMENT);
+        overdue.setPaymentExpiresAt(LocalDateTime.now().minusMinutes(2));
+
+        Flight flight = openFlight(55L, "VN165");
+        FareClass fc = fareClass(2L, flight.getAirline());
+        FareRule rule = fareRule(10L, fc);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(u));
+        when(bookingRepository.findByUserIdAndStatus(1L, BookingStatus.PENDING_PAYMENT))
+                .thenReturn(List.of(overdue));
+        when(bookingRepository.existsByBookingCode(any())).thenReturn(false);
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
+        when(fareClassRepository.findById(2L)).thenReturn(Optional.of(fc));
+        when(fareRuleRepository.findActiveRulesByFareClassId(any(), any())).thenReturn(List.of(rule));
+        when(pricingService.priceSegmentWithBestPromotion(any(), any(), any(), any()))
+                .thenReturn(new PricingService.SegmentPricingResult(
+                        new BigDecimal("1490000.00"), new BigDecimal("1290000.00"), null, new BigDecimal("200000.00")));
+        when(pricingService.computeTotal(any())).thenReturn(new BigDecimal("1290000.00"));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> {
+            Booking b = inv.getArgument(0);
+            if (b.getId() == null) b.setId(1050L);
+            return b;
+        });
+        when(bookingSegmentRepository.save(any(BookingSegment.class))).thenAnswer(inv -> {
+            BookingSegment s = inv.getArgument(0);
+            s.setId(501L);
+            return s;
+        });
+        when(passengerRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(1050L))
+                .thenAnswer(inv -> {
+                    BookingSegment s = new BookingSegment();
+                    s.setId(501L);
+                    s.setSegmentOrder(1);
+                    s.setFlight(flight);
+                    s.setFareClass(fc);
+                    s.setFareRule(rule);
+                    s.setFareAmountAtBooking(new BigDecimal("1490000.00"));
+                    s.setPromotionDiscountAmount(new BigDecimal("200000.00"));
+                    s.setCurrency("VND");
+                    return List.of(s);
+                });
+        when(passengerRepository.findByBookingIdOrderByIdAsc(1050L)).thenReturn(List.of());
+        when(seatHoldRepository.findByBookingIdOrderByIdAsc(1050L)).thenReturn(List.of());
+        when(bookingBaggageRepository.findByBookingIdOrderByIdAsc(1050L)).thenReturn(List.of());
+        when(userVoucherRepository.findByBookingId(1050L)).thenReturn(Optional.empty());
+
+        BookingRequest req = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(new BookingRequest.PassengerItem(
+                        "Nguyễn Văn An", "MALE", LocalDate.of(1990, 3, 12),
+                        "ADULT", "079190001234", "0901234567", "an.nguyen@example.com")),
+                null);
+
+        BookingDetailResponse res = service.create(1L, req);
+
+        assertThat(res.id()).isEqualTo(1050L);
+        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
+        verify(seatHoldService).expireBooking(org.mockito.ArgumentMatchers.eq(overdue), any(LocalDateTime.class));
     }
 
     @Test

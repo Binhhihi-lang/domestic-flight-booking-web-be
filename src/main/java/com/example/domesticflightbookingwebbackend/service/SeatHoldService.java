@@ -110,18 +110,11 @@ public class SeatHoldService {
                 .orElseThrow(() -> new ResourceNotFoundException("Ghế chuyến bay không tồn tại"));
 
         LocalDateTime now = LocalDateTime.now();
+        if (booking.getPaymentExpiresAt() != null && booking.getPaymentExpiresAt().isBefore(now)) {
+            throw new BusinessException("Đơn đặt vé đã hết thời hạn thanh toán 15 phút");
+        }
         List<SeatHold> existingHolds = seatHoldRepository.findByBookingIdAndStatusIn(
                 bookingId, List.of(SeatHoldStatus.HOLD));
-
-        // Cửa sổ giữ chỗ 15 phút chỉ bắt đầu ở lần giữ ghế ĐẦU TIÊN (bước đặt chỗ & thanh toán),
-        // không tính từ lúc khách vừa tạo đơn ở bước nhập hành khách.
-        if (existingHolds.isEmpty()) {
-            booking.setPaymentExpiresAt(now.plusMinutes(HOLD_DURATION_MINUTES));
-            booking.setUpdatedAt(now);
-            bookingRepository.save(booking);
-        } else if (booking.getPaymentExpiresAt() != null && booking.getPaymentExpiresAt().isBefore(now)) {
-            throw new BusinessException("Đơn đặt vé đã hết thời hạn giữ chỗ 15 phút");
-        }
 
         // Nếu ghế còn vương một lượt giữ đã quá hạn (job quét chưa kịp chạy), nhả ngay để không chặn oan.
         seatHoldRepository.findFirstByFlightSeatIdAndStatusAndHoldExpiresAtBefore(
@@ -322,9 +315,50 @@ public class SeatHoldService {
     }
 
     /**
+     * Chuyển một đơn {@code PENDING_PAYMENT} quá hạn sang {@code EXPIRED}, giải phóng toàn bộ ghế
+     * đang giữ (nếu có) và trả voucher {@code RESERVED} về ví (nếu có).
+     *
+     * @return số lượt giữ ghế đã giải phóng
+     */
+    @Transactional
+    public int expireBooking(Booking booking, LocalDateTime now) {
+        if (booking == null || booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            return 0;
+        }
+        int releasedSeats = 0;
+        booking.setStatus(BookingStatus.EXPIRED);
+        booking.setUpdatedAt(now);
+        bookingRepository.save(booking);
+
+        List<SeatHold> holds = seatHoldRepository.findByBookingIdAndStatusIn(
+                booking.getId(), List.of(SeatHoldStatus.HOLD));
+        for (SeatHold hold : holds) {
+            releaseInternal(hold);
+            releasedSeats++;
+        }
+
+        // Trả voucher đang RESERVED về lại AVAILABLE nếu còn hạn
+        userVoucherRepository.findByBookingId(booking.getId()).ifPresent(uv -> {
+            if (uv.getStatus() == UserVoucherStatus.RESERVED) {
+                if (uv.getExpiresAt() != null && uv.getExpiresAt().isBefore(now)) {
+                    uv.setStatus(UserVoucherStatus.EXPIRED);
+                } else {
+                    uv.setStatus(UserVoucherStatus.AVAILABLE);
+                }
+                uv.setBooking(null);
+                uv.setDiscountAmount(null);
+                userVoucherRepository.save(uv);
+            }
+        });
+        log.info("Đơn đặt vé {} đã quá hạn 15 phút -> chuyển sang EXPIRED", booking.getBookingCode());
+        notifyBookingExpired(booking);
+        return releasedSeats;
+    }
+
+    /**
      * Job định kỳ chạy mỗi 60 giây:
      * 1. Quét các đơn {@code PENDING_PAYMENT} đã quá hạn {@code payment_expires_at} (15 phút),
-     *    đổi sang {@code EXPIRED}, giải phóng toàn bộ ghế đang giữ và trả voucher {@code RESERVED} về {@code AVAILABLE}.
+     *    đổi sang {@code EXPIRED}, giải phóng toàn bộ ghế đang giữ (nếu có) và trả voucher {@code RESERVED} về {@code AVAILABLE}.
      * 2. Quét các bản ghi {@code seat_holds} lẻ đang {@code HOLD} đã quá {@code hold_expires_at} để nhả ghế về {@code AVAILABLE}.
      *
      * @return tổng số lượt giữ ghế đã được giải phóng
@@ -335,49 +369,11 @@ public class SeatHoldService {
         LocalDateTime now = LocalDateTime.now();
         int releasedSeats = 0;
 
-        // 1. Xử lý các booking chờ thanh toán quá 15 phút
+        // 1. Xử lý các booking chờ thanh toán quá 15 phút (bất kể đã chọn ghế hay chưa)
         List<Booking> expiredBookings = bookingRepository.findByStatusAndPaymentExpiresAtBefore(
                 BookingStatus.PENDING_PAYMENT, now);
         for (Booking booking : expiredBookings) {
-            List<SeatHold> holds = seatHoldRepository.findByBookingIdAndStatusIn(
-                    booking.getId(), List.of(SeatHoldStatus.HOLD));
-
-            // Đơn chưa giữ ghế nào là đơn nháp ở bước nhập hành khách — 15 phút chưa bắt đầu.
-            // Chỉ dọn đơn nháp quá 24 giờ để tránh rác dữ liệu.
-            if (holds.isEmpty()) {
-                if (booking.getCreatedAt() != null && booking.getCreatedAt().isBefore(now.minusHours(24))) {
-                    booking.setStatus(BookingStatus.EXPIRED);
-                    booking.setUpdatedAt(now);
-                    bookingRepository.save(booking);
-                    log.info("Đơn nháp {} quá 24 giờ không thanh toán -> EXPIRED", booking.getBookingCode());
-                }
-                continue;
-            }
-
-            booking.setStatus(BookingStatus.EXPIRED);
-            booking.setUpdatedAt(now);
-            bookingRepository.save(booking);
-
-            for (SeatHold hold : holds) {
-                releaseInternal(hold);
-                releasedSeats++;
-            }
-
-            // Trả voucher đang RESERVED về lại AVAILABLE nếu còn hạn
-            userVoucherRepository.findByBookingId(booking.getId()).ifPresent(uv -> {
-                if (uv.getStatus() == UserVoucherStatus.RESERVED) {
-                    if (uv.getExpiresAt() != null && uv.getExpiresAt().isBefore(now)) {
-                        uv.setStatus(UserVoucherStatus.EXPIRED);
-                    } else {
-                        uv.setStatus(UserVoucherStatus.AVAILABLE);
-                    }
-                    uv.setBooking(null);
-                    uv.setDiscountAmount(null);
-                    userVoucherRepository.save(uv);
-                }
-            });
-            log.info("Đơn đặt vé {} đã quá hạn 15 phút -> chuyển sang EXPIRED", booking.getBookingCode());
-            notifyBookingExpired(booking);
+            releasedSeats += expireBooking(booking, now);
         }
 
         // 2. Xử lý các seat_holds lẻ quá hạn
