@@ -63,6 +63,14 @@ public class BookingController {
         return ApiResponse.success(bookingService.getSelf(currentUserId, id));
     }
 
+    @PostMapping("/{id}/checkout")
+    @PreAuthorize("hasAuthority('BOOKING_CREATE')")
+    public ApiResponse<BookingDetailResponse> startCheckout(@PathVariable Long id) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        return ApiResponse.success("Đã bắt đầu giữ chỗ và thanh toán trong 15 phút",
+                bookingService.startCheckout(currentUserId, id));
+    }
+
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAuthority('BOOKING_CANCEL_SELF')")
     public ApiResponse<BookingDetailResponse> cancel(

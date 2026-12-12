@@ -81,7 +81,8 @@ import java.util.Set;
  *
  * <p>Quy tắc nghiệp vụ cốt lõi (DB v0.5 mục 3.4 & mục 5.3–5.5, API v0.4 mục 3):
  * <ul>
- *   <li>Tạo đơn ở trạng thái {@code PENDING_PAYMENT}, hạn thanh toán {@code payment_expires_at = now() + 15 phút}.</li>
+ *   <li>Tạo đơn nháp {@code PENDING_PAYMENT} với {@code payment_expires_at = NULL}; cửa sổ 15 phút chỉ bắt đầu
+ *       ở lần giữ ghế đầu tiên ({@link SeatHoldService#hold}) hoặc {@code POST /api/bookings/{id}/checkout}.</li>
  *   <li>Mọi thao tác self-service bắt buộc kiểm tra {@code booking.user.id == currentUserId} (chống IDOR).</li>
  *   <li>Số hành khách từ 1 đến 9, bắt buộc có ít nhất 1 người lớn ({@code ADULT}), số em bé ({@code INFANT}) ≤ số người lớn.</li>
  *   <li>Khi đặt vé chụp lại {@code fare_rule_id} hiện hành vào {@code booking_segments}.</li>
@@ -136,8 +137,13 @@ public class BookingService {
     @org.springframework.beans.factory.annotation.Value("${app.booking.max-pending-per-user:1}")
     private int maxPendingPerUser = 1;
 
+    /** Lý do đánh dấu bản nháp bị bỏ dở — phục vụ tra cứu/đối soát, KHÔNG xóa dữ liệu. */
+    static final String DRAFT_ABANDONED_REASON = "Bỏ dở ở bước nhập hành khách";
+
     /**
-     * Tạo đơn đặt vé mới ở trạng thái {@code PENDING_PAYMENT} (giữ 15 phút).
+     * Tạo hoặc ghi đè bản nháp {@code DRAFT} ở bước nhập hành khách — CHƯA giữ ghế,
+     * đồng hồ 15 phút để {@code NULL}. Mỗi khách chỉ có tối đa một bản nháp: lần tạo mới
+     * sẽ dùng lại dòng cũ (xoá hành khách/chặng cũ, giữ nguyên id và lịch sử đơn).
      */
     @Transactional
     public BookingDetailResponse create(Long userId, BookingRequest request) {
@@ -154,20 +160,14 @@ public class BookingService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        Booking booking = new Booking();
-        booking.setBookingCode(generateBookingCode());
-        booking.setOrderCode(generateOrderCode());
-        booking.setUser(user);
-        booking.setTripType(tripType);
-        booking.setStatus(BookingStatus.PENDING_PAYMENT);
-        booking.setCurrency("VND");
-        booking.setPaymentExpiresAt(now.plusMinutes(PAYMENT_HOLD_MINUTES));
+        Booking booking = obtainDraftForCreate(userId, user, tripType, now);
         booking.setFareAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
         booking.setPromotionDiscountAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
         booking.setVoucherDiscountAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
         booking.setSeatSurchargeAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
         booking.setBaggageAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
         booking.setTotalAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        booking.setUpdatedAt(now);
         booking = bookingRepository.save(booking);
 
         // Lưu danh sách hành khách nếu truyền ngay lúc tạo đơn
@@ -208,7 +208,7 @@ public class BookingService {
             applyVoucherInternal(userId, booking, savedSegments, savedPassengers, request.userVoucherId());
         }
 
-        log.info("Đã tạo đơn đặt vé {} (id={}) cho userId={}, total={}",
+        log.info("Đã lưu bản nháp đơn đặt vé {} (id={}) cho userId={}, total={}",
                 booking.getBookingCode(), booking.getId(), userId, booking.getTotalAmount());
         return buildDetailResponse(booking);
     }
@@ -227,6 +227,35 @@ public class BookingService {
     @Transactional(readOnly = true)
     public BookingDetailResponse getSelf(Long userId, Long bookingId) {
         Booking booking = findOwnedBooking(userId, bookingId);
+        return buildDetailResponse(booking);
+    }
+
+    /**
+     * Bắt đầu cửa sổ giữ chỗ & thanh toán 15 phút ({@code POST /api/bookings/{id}/checkout}).
+     * Dùng cho đơn không chọn ghế cụ thể — nếu đã giữ ghế thì {@link SeatHoldService#hold}
+     * đã khởi động đồng hồ này; gọi lặp lại là idempotent.
+     */
+    @Transactional
+    public BookingDetailResponse startCheckout(Long userId, Long bookingId) {
+        Booking booking = findOwnedBooking(userId, bookingId);
+        if (booking.getStatus() != BookingStatus.DRAFT
+                && booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            throw new BusinessException("Chỉ có thể thanh toán đơn đặt vé ở trạng thái DRAFT hoặc PENDING_PAYMENT");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (booking.getPaymentExpiresAt() != null && booking.getPaymentExpiresAt().isBefore(now)) {
+            throw new BusinessException("Đơn đặt vé đã hết thời hạn thanh toán 15 phút");
+        }
+        boolean fromDraft = booking.getStatus() == BookingStatus.DRAFT;
+        boolean changed = fromDraft || booking.getPaymentExpiresAt() == null;
+        booking.startPaymentWindow(now, PAYMENT_HOLD_MINUTES);
+        if (changed) {
+            bookingRepository.save(booking);
+            log.info("Đơn đặt vé {} {} — cửa sổ thanh toán 15 phút đến {}",
+                    booking.getBookingCode(),
+                    fromDraft ? "xác nhận giữ chỗ từ bản nháp" : "bắt đầu cửa sổ thanh toán",
+                    booking.getPaymentExpiresAt());
+        }
         return buildDetailResponse(booking);
     }
 
@@ -389,6 +418,75 @@ public class BookingService {
 
     // ================= Helpers =================
 
+    /**
+     * Lấy bản nháp để ghi nội dung mới: dùng lại bản nháp sạch hiện có của khách,
+     * đóng các bản nháp dư thừa (dữ liệu cũ) và chỉ tạo dòng mới khi khách chưa có bản nháp.
+     */
+    private Booking obtainDraftForCreate(Long userId, User user, TripType tripType, LocalDateTime now) {
+        List<Booking> drafts = bookingRepository.findByUserIdAndStatusOrderByUpdatedAtDesc(
+                userId, BookingStatus.DRAFT);
+        Booking reusable = null;
+        for (Booking draft : drafts) {
+            boolean clean = seatHoldRepository.findByBookingIdOrderByIdAsc(draft.getId()).isEmpty();
+            if (reusable == null && clean) {
+                reusable = draft;
+                continue;
+            }
+            seatHoldService.expireBooking(draft, now);
+        }
+
+        if (reusable != null) {
+            resetDraftForReuse(reusable, tripType, now);
+            log.info("Dùng lại bản nháp {} (id={}) của userId={}", reusable.getBookingCode(), reusable.getId(), userId);
+            return reusable;
+        }
+
+        Booking booking = new Booking();
+        booking.setBookingCode(generateBookingCode());
+        booking.setOrderCode(generateOrderCode());
+        booking.setUser(user);
+        booking.setTripType(tripType);
+        booking.setStatus(BookingStatus.DRAFT);
+        booking.setCurrency("VND");
+        return booking;
+    }
+
+    /** Xoá nội dung cũ của bản nháp (hành khách, chặng, hành lý, voucher đang giữ) để ghi nội dung mới. */
+    private void resetDraftForReuse(Booking draft, TripType tripType, LocalDateTime now) {
+        Long bookingId = draft.getId();
+
+        bookingBaggageRepository.deleteByBookingId(bookingId);
+        bookingBaggageRepository.flush();
+
+        List<Passenger> oldPassengers = passengerRepository.findByBookingIdOrderByIdAsc(bookingId);
+        if (!oldPassengers.isEmpty()) {
+            passengerRepository.deleteAll(oldPassengers);
+            passengerRepository.flush();
+        }
+
+        List<BookingSegment> oldSegments = bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(bookingId);
+        if (!oldSegments.isEmpty()) {
+            bookingSegmentRepository.deleteAll(oldSegments);
+            bookingSegmentRepository.flush();
+        }
+
+        userVoucherRepository.findByBookingId(bookingId).ifPresent(uv -> {
+            if (uv.getStatus() == UserVoucherStatus.RESERVED) {
+                uv.setStatus(UserVoucherStatus.AVAILABLE);
+                uv.setBooking(null);
+                uv.setDiscountAmount(null);
+                userVoucherRepository.saveAndFlush(uv);
+            }
+        });
+
+        draft.setTripType(tripType);
+        draft.setStatus(BookingStatus.DRAFT);
+        draft.setPaymentExpiresAt(null);
+        draft.setCancelledAt(null);
+        draft.setCancelReason(null);
+        draft.setUpdatedAt(now);
+    }
+
     private Booking findBookingOrThrow(Long bookingId) {
         return bookingRepository.findWithUserById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Đơn đặt vé không tồn tại"));
@@ -404,8 +502,9 @@ public class BookingService {
 
     private Booking findOwnedPendingBooking(Long userId, Long bookingId) {
         Booking booking = findOwnedBooking(userId, bookingId);
-        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
-            throw new BusinessException("Chỉ có thể chỉnh sửa đơn đặt vé khi đang ở trạng thái PENDING_PAYMENT");
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT
+                && booking.getStatus() != BookingStatus.DRAFT) {
+            throw new BusinessException("Chỉ có thể chỉnh sửa đơn đặt vé khi đang ở trạng thái DRAFT hoặc PENDING_PAYMENT");
         }
         // Không chặn theo payment_expires_at ở đây: cửa sổ 15 phút chỉ bắt đầu khi khách
         // thực sự giữ ghế ở bước đặt chỗ & thanh toán (SeatHoldService.hold).
@@ -966,7 +1065,12 @@ public class BookingService {
         LocalDateTime now = LocalDateTime.now();
         List<Booking> active = new ArrayList<>();
         for (Booking b : pending) {
-            if (b.getPaymentExpiresAt() != null && !b.getPaymentExpiresAt().isAfter(now)) {
+            // Đơn nháp chưa giữ ghế (payment_expires_at = NULL) chỉ chiếm "suất" trong 15 phút
+            // kể từ lúc tạo; quá mốc đó coi như bỏ dở để không chặn khách đặt đơn mới.
+            LocalDateTime expiresAt = b.getPaymentExpiresAt() != null
+                    ? b.getPaymentExpiresAt()
+                    : b.getCreatedAt().plusMinutes(PAYMENT_HOLD_MINUTES);
+            if (!expiresAt.isAfter(now)) {
                 // Đơn đã quá hạn 15 phút nhưng job định kỳ chưa kịp quét -> chuyển EXPIRED ngay để không chặn đơn mới.
                 seatHoldService.expireBooking(b, now);
             } else {
@@ -1002,6 +1106,9 @@ public class BookingService {
             }
             if (status != null && !status.isBlank()) {
                 predicates.add(cb.equal(root.get("status"), BookingStatus.valueOf(status.trim().toUpperCase())));
+            } else {
+                // Mặc định ẩn bản nháp khỏi danh sách đơn — chỉ hiện khi lọc status=DRAFT.
+                predicates.add(cb.notEqual(root.get("status"), BookingStatus.DRAFT));
             }
             String keyword = query.getKeywordOrNull();
             if (keyword != null) {

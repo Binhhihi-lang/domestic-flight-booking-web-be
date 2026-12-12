@@ -34,7 +34,7 @@ public class Booking {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    private BookingStatus status = BookingStatus.PENDING_PAYMENT;
+    private BookingStatus status = BookingStatus.DRAFT;
 
     /** Tổng giá vé gốc (đã gồm thuế phí, trước giảm). */
     @Column(name = "fare_amount", nullable = false, precision = 12, scale = 2)
@@ -59,8 +59,11 @@ public class Booking {
     @Column(name = "currency", nullable = false, length = 3)
     private String currency = "VND";
 
-    /** Hạn thanh toán / giữ ghế = lúc tạo + 15 phút. */
-    @Column(name = "payment_expires_at", nullable = false)
+    /**
+     * Hạn thanh toán / giữ ghế. {@code NULL} khi đơn còn là bản nháp ở bước hành khách;
+     * chỉ đặt {@code now + 15 phút} ở lần giữ ghế đầu tiên ("Giữ chỗ và thanh toán").
+     */
+    @Column(name = "payment_expires_at")
     private LocalDateTime paymentExpiresAt;
 
     @Column(name = "cancelled_at")
@@ -74,4 +77,18 @@ public class Booking {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    /**
+     * Bắt đầu cửa sổ giữ chỗ & thanh toán: bản nháp chuyển sang {@code PENDING_PAYMENT},
+     * đồng hồ 15 phút được đặt một lần duy nhất (gọi lặp lại không đổi mốc hết hạn).
+     */
+    public void startPaymentWindow(LocalDateTime now, int minutes) {
+        if (status == BookingStatus.DRAFT) {
+            status = BookingStatus.PENDING_PAYMENT;
+        }
+        if (paymentExpiresAt == null) {
+            paymentExpiresAt = now.plusMinutes(minutes);
+        }
+        updatedAt = now;
+    }
 }

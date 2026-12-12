@@ -60,7 +60,7 @@ API chia thành **3 vùng** theo đối tượng gọi, để ranh giới quản
 - **JSON dùng `snake_case`** cho mọi field (khớp tên cột database).
 - Ngày: `YYYY-MM-DD` (`date`). Ngày giờ:
   - Các trường `Instant` / `timestamptz` (Phase 1, Notifications): ISO-8601 UTC có hậu tố `Z`, ví dụ `2026-09-19T08:43:22Z`.
-  - Các DTO Phase 2–3 dùng `LocalDateTime` (ví dụ `scheduled_departure`, `scheduled_arrival`, `created_at`, `paid_at`, `expires_at` ở Flight / Booking / Payment / E-Ticket / Dashboard): ISO-8601 **không có hậu tố `Z`**, ví dụ `2026-09-19T08:43:22`.
+  - Các DTO Phase 2–3 dùng `LocalDateTime` (ví dụ `scheduled_departure`, `scheduled_arrival`, `created_at`, `paid_at`, `expires_at` ở Flight / Booking / Payment / E-Ticket / Dashboard): ISO-8601 **không có hậu tố `Z`** và được hiểu là **giờ Việt Nam (UTC+7)**, ví dụ `2026-09-19T08:43:22`.
 - Tiền: kiểu số (`number`) theo đơn vị **VND**, không làm tròn ở tầng API. Mọi response tiền tệ kèm field `currency` (mặc định `"VND"`).
 - Trường `null`: **luôn có mặt** trong response.
 - ID: `number` (BIGINT). Không dùng string.
@@ -165,7 +165,7 @@ Quy tắc bắt buộc:
 ### 1.7 Ngày giờ & tiền tệ
 
 - Các trường `Instant` / `timestamptz` (Phase 1, Notifications): server lưu và trả theo **UTC** có hậu tố `Z` (`2026-09-19T08:43:22Z`); client hiển thị theo múi giờ người dùng (UTC+7).
-- Các trường `LocalDateTime` trên DTO Phase 2–3 (lịch bay `scheduled_departure`/`scheduled_arrival`, thời điểm tạo/thanh toán/hết hạn ở Flight, Booking, Payment, E-Ticket, Dashboard): trả dạng ISO-8601 **không hậu tố `Z`** (`2026-09-19T08:43:22`).
+- Các trường `LocalDateTime` trên DTO Phase 2–3 (lịch bay `scheduled_departure`/`scheduled_arrival`, thời điểm tạo/thanh toán/hết hạn ở Flight, Booking, Payment, E-Ticket, Dashboard): trả dạng ISO-8601 **không hậu tố `Z`** (`2026-09-19T08:43:22`) và được hiểu là **giờ Việt Nam (UTC+7)**. Backend ép JVM chạy `Asia/Ho_Chi_Minh` khi khởi động để không phụ thuộc múi giờ máy chủ; frontend không được cộng thêm 7 giờ lần nữa.
 - `date` (`YYYY-MM-DD`) không kèm múi giờ.
 - Tiền: `number` + `currency`. Không format dấu phân cách ở tầng API.
 
@@ -1000,6 +1000,7 @@ DELETE /api/admin/airlines/bulk   { "ids": [1, 2, 3] }
 |---|---|---|---|
 | GET | `/api/public/flights/search` | Tìm chuyến bay theo tuyến/ngày (trả `List<FlightSearchResult>`) | P — `FLIGHT_SEARCH` |
 | GET | `/api/public/flights` | Danh sách chuyến bay đang mở bán (khách xem, phân trang) | P — `FLIGHT_READ` |
+| GET | `/api/public/flights/popular-routes` | Tuyến bay phổ biến cho trang chủ (giá người lớn thấp nhất, số chuyến, số hãng) | P |
 | GET | `/api/public/flights/{id}` | Chi tiết một chuyến bay (khách xem, kèm danh sách giá) | P — `FLIGHT_DETAIL_READ` |
 | GET | `/api/public/flights/{id}/seat-map` | Sơ đồ ghế công khai của chuyến bay đang mở bán | P |
 | GET | `/api/public/baggage-options` | Danh sách gói hành lý ký gửi đang hoạt động (`?airline_id=...` + `ListQuery`) | P |
@@ -1027,6 +1028,7 @@ DELETE /api/admin/airlines/bulk   { "ids": [1, 2, 3] }
   - `trip_type` (`ONE_WAY` \| `ROUND_TRIP`, mặc định `ONE_WAY`) để backend áp đúng `applicable_trip_type` của promotion.
 - **`GET /api/admin/flights`** (7 filter): `airline_id`, `departure_airport_id`, `arrival_airport_id`, `departure_date`, `operation_status`, `sales_status`, `status` (alias của `operation_status`).
 - **`GET /api/public/flights`** (4 filter): `airline_id`, `departure_airport_id`, `arrival_airport_id`, `departure_date`.
+- **`GET /api/public/flights/popular-routes`**: `limit` (số tuyến, mặc định `4`, 1–20), `days` (khoảng ngày nhìn trước, mặc định `30`, 1–90). Chỉ tính chuyến `sales_status = OPEN`, chưa hủy, chưa xóa mềm, có dòng giá còn hiệu lực. Xếp hạng theo số booking `CONFIRMED` trong 30 ngày gần nhất, sau đó theo số chuyến và giá tăng dần.
 - **Filter các danh mục Phase 2:**
   - `GET /api/admin/fare-classes`: `airline_id`, `seat_class`, `status`.
   - `GET /api/admin/baggage-options`: `airline_id`, `status`.
@@ -1038,6 +1040,7 @@ DELETE /api/admin/airlines/bulk   { "ids": [1, 2, 3] }
 - **`FlightResponse`**: `id`, `flight_number`, `airline`, `aircraft`, `departure_airport`, `arrival_airport`, `scheduled_departure`, `scheduled_arrival`, `duration_minutes`, `operation_status`, `sales_status`, `parent_flight_id`, `parent_flight_number`, `seat_capacity`, `available_seats`, `created_at`, `updated_at`.
 - **`FlightDetailResponse`**: mở rộng `FlightResponse` với `total_seats`, `available_seats`, `fares` (`List<PricedFareResponse>`), và `passengers` (`List<FlightPassengerItem>`, chỉ trả ở vùng `/admin`).
 - **`FlightSearchResult`**: `id`, `flight_id`, `flight_number`, `airline` (`AirlineBrief`), `aircraft` (`AircraftBrief` gồm `aisle_after`), `departure_airport`, `arrival_airport`, `scheduled_departure`, `scheduled_arrival`, `duration_minutes`, `operation_status`, `sales_status`, `lowest_adult_price`, `lowest_fare_class_code`, `lowest_fare_class_name`, `fares`.
+- **`PopularRouteResponse`**: `departure_airport_code`, `departure_city_name`, `arrival_airport_code`, `arrival_city_name`, `image_url`, `lowest_adult_price` (= `MIN(base_fare + tax_fee)` của tuyến, đã gồm thuế phí), `flight_count`, `airline_count`, `duration_minutes`. Client hiển thị thẳng dữ liệu này, **không hardcode giá/tuyến**.
 - **`FlightSeatMapResponse`**: `flight_id`, `flight_number`, `aircraft_id`, `aircraft_code`, `model`, `seat_capacity`, `aisle_after`, `total_seats`, `available_seats`, `held_seats`, `booked_seats`, `blocked_seats`, `seats[]` (`id`, `aircraft_seat_id`, `seat_code`, `seat_row`, `seat_column`, `status`, `seat_surcharge`, `seat_type`).
 
 **Giá vé trả sẵn 3 loại hành khách:** `flight_fares` chỉ lưu giá **người lớn**. Backend tính sẵn và trả **cả ba** giá:
@@ -1063,11 +1066,12 @@ Tỉ lệ cấu hình trong `application.yml` (`app.pricing.child-fare-percent: 
 | Method | Path | Tên API (Chức năng) | Quyền |
 |---|---|---|---|
 | GET | `/api/public/bookings/lookup?booking_code=...&email=...` | Tra cứu đặt chỗ công khai (khớp cả mã đơn và email người đặt) | P |
-| POST | `/api/bookings` | Tạo booking mới | A — `BOOKING_CREATE` |
-| GET | `/api/bookings` | Danh sách booking của tôi (`?status=...`) | A — `BOOKING_READ_SELF` |
+| POST | `/api/bookings` | Tạo/ghi đè bản nháp `DRAFT` ở bước hành khách (chưa giữ ghế, chưa tính 15 phút) | A — `BOOKING_CREATE` |
+| GET | `/api/bookings` | Danh sách booking của tôi (`?status=...`; mặc định ẩn `DRAFT`) | A — `BOOKING_READ_SELF` |
 | GET | `/api/bookings/{id}` | Chi tiết một booking của tôi | A — `BOOKING_READ_SELF` |
 | POST | `/api/bookings/{id}/cancel` | Hủy booking của tôi (không tự hoàn tiền — xem ghi chú) | A — `BOOKING_CANCEL_SELF` |
 | POST | `/api/bookings/{id}/passengers` | Thêm / cập nhật hành khách vào booking | A — `PASSENGER_CREATE` |
+| POST | `/api/bookings/{id}/checkout` | Xác nhận giữ chỗ: `DRAFT → PENDING_PAYMENT`, bắt đầu cửa sổ 15 phút (dùng khi không chọn ghế cụ thể; idempotent) | A — `BOOKING_CREATE` |
 | POST | `/api/bookings/{id}/seats/hold` | Giữ ghế tạm 15 phút (chống trùng 3 lớp) | A — `BOOKING_CREATE` |
 | DELETE | `/api/bookings/{bookingId}/seats/hold/{seatHoldId}` *(alias: `/api/bookings/{bookingId}/seats/{seatHoldId}`)* | Nhả ghế đang giữ tạm | A — `BOOKING_CREATE` |
 | POST | `/api/bookings/{id}/baggages` | Chọn gói hành lý cho booking | A — `BOOKING_CREATE` |
@@ -1092,7 +1096,10 @@ Tỉ lệ cấu hình trong `application.yml` (`app.pricing.child-fare-percent: 
 
 **Chi tiết hợp đồng Phase 3:**
 
+- **Vòng đời đơn & hạn thanh toán (chốt 12/12/2026 — trạng thái `DRAFT`):** `POST /api/bookings` tạo **bản nháp `DRAFT`** ở bước nhập hành khách (`payment_expires_at = NULL`, không giữ ghế). Mỗi khách chỉ có **một bản nháp**: lần tạo mới ghi đè bản nháp cũ (giữ nguyên id) thay vì sinh thêm đơn. Khi khách bấm "Giữ chỗ và thanh toán": `POST /api/bookings/{id}/checkout` hoặc lần `POST /api/bookings/{id}/seats/hold` đầu tiên chuyển `DRAFT → PENDING_PAYMENT` và đặt hạn 15 phút. `GET /api/bookings` mặc định **ẩn `DRAFT`** (chỉ trả khi lọc `status=DRAFT`); dashboard/báo cáo cũng loại bản nháp. `POST /api/bookings/{id}/payments` trả `1006` nếu đơn còn `DRAFT`.
+- **Cron dọn dữ liệu (không xóa lịch sử):** đơn `PENDING_PAYMENT` quá `payment_expires_at` → `EXPIRED`; bản nháp `DRAFT` không hoạt động quá 24 giờ → `EXPIRED` kèm `cancel_reason = "Bỏ dở ở bước nhập hành khách"`. Toàn bộ dòng đơn, hành khách, chặng, giao dịch được giữ lại để tra cứu/đối soát.
 - **Booking (`BookingSummaryResponse` / `BookingDetailResponse`):** có trường `order_code` (mã đơn hiển thị/đối soát thanh toán payOS) bên cạnh `booking_code` (PNR).
+- **Khuyến mãi áp dụng trong đơn:** `BookingDetailResponse.segments[]` trả kèm `promotion_id`, `promotion_code`, `promotion_name`, `promotion_discount_amount` cho từng chặng (promotion được chọn tốt nhất theo chặng), và `applied_voucher` (`voucher_code`, `voucher_name`, `discount_amount`). FE dùng các trường này để hiển thị rõ mã/tên chương trình ở màn Xem lại, Thanh toán, Xác nhận và Chi tiết đặt chỗ — không chỉ hiển thị tổng tiền giảm.
 - **Payment (`PaymentRequest` & `PaymentResponse`):**
   - `PaymentRequest`: `payment_method` ∈ `VNPAY` \| `BANK_TRANSFER` \| `VIETQR` \| `PAYOS`; `gateway_name` (tùy chọn); `simulate_result` ∈ `PENDING` \| `SUCCESS` \| `FAILED` (tùy chọn, dùng cho Mock Gateway khi demo/test).
   - `PaymentResponse`: trả kèm `payment_url` và object `viet_qr` (`bank_name`, `account_number`, `account_holder`, `amount`, `transfer_content`, `qr_image_url`, `qr_code_raw`, `checkout_url`) khi dùng `BANK_TRANSFER` / `VIETQR` / `PAYOS`.

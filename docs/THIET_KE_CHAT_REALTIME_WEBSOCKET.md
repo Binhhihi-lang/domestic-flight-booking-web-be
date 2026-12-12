@@ -238,7 +238,7 @@ Migration `V29__add_chat_notification_types.sql` mở rộng ràng buộc `notif
 | `POST` | `/api/chat/attachments` | `CHAT_SELF` hoặc `CHAT_SUPPORT_REPLY` | Upload ảnh đính kèm (jpg/png/webp, tối đa 5MB) lên Cloudinary, trả về `attachment_url`. |
 | `GET` | `/api/chat/presence` | Đã đăng nhập | Lấy trạng thái trực tuyến của đội hỗ trợ (`online_staff_count`, `is_support_online`). |
 
-Timestamp chat được serialize từ `LocalDateTime` theo UTC, không có hậu tố múi giờ; giao diện diễn giải giá trị này là UTC và hiển thị theo `Asia/Ho_Chi_Minh`.
+Timestamp chat được serialize từ `LocalDateTime` theo **giờ Việt Nam (UTC+7)**, không có hậu tố múi giờ; backend ép JVM chạy `Asia/Ho_Chi_Minh` khi khởi động, giao diện hiểu giá trị này là giờ Việt Nam và không cộng thêm 7 giờ.
 
 ### 5.2 WebSocket STOMP Endpoints (`/ws`)
 

@@ -111,10 +111,17 @@ public class PaymentService {
         if (booking.getStatus() == BookingStatus.CONFIRMED) {
             throw new BusinessException("Đơn đặt vé này đã được thanh toán thành công trước đó");
         }
+        if (booking.getStatus() == BookingStatus.DRAFT) {
+            throw new BusinessException("Đơn đặt vé chưa xác nhận giữ chỗ. Vui lòng bấm \"Giữ chỗ và thanh toán\" ở bước xem lại đơn");
+        }
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
             throw new BusinessException("Không thể thanh toán đơn đặt vé ở trạng thái " + booking.getStatus());
         }
-        if (booking.getPaymentExpiresAt() != null && booking.getPaymentExpiresAt().isBefore(LocalDateTime.now())) {
+        if (booking.getPaymentExpiresAt() == null) {
+            // Đơn nháp ở bước hành khách chưa giữ ghế — phải bấm "Giữ chỗ và thanh toán" ở bước xem lại trước.
+            throw new BusinessException("Đơn đặt vé chưa giữ chỗ. Vui lòng xác nhận \"Giữ chỗ và thanh toán\" ở bước xem lại đơn");
+        }
+        if (booking.getPaymentExpiresAt().isBefore(LocalDateTime.now())) {
             throw new BusinessException("Đơn đặt vé đã hết thời hạn thanh toán 15 phút");
         }
 

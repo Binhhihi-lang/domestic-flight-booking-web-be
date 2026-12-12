@@ -75,6 +75,8 @@ public class SeatHoldService {
     private static final String SEAT_LOCK_PREFIX = "lock:seat:";
     private static final Duration SEAT_LOCK_TTL = Duration.ofSeconds(5);
     private static final int HOLD_DURATION_MINUTES = 15;
+    /** Đơn nháp tạo ở bước hành khách nhưng không bao giờ bấm giữ chỗ sẽ bị dọn sau mốc này. */
+    private static final int DRAFT_TTL_HOURS = 24;
     private static final DefaultRedisScript<Long> UNLOCK_SCRIPT = new DefaultRedisScript<>(
             "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
             Long.class);
@@ -112,6 +114,14 @@ public class SeatHoldService {
         LocalDateTime now = LocalDateTime.now();
         if (booking.getPaymentExpiresAt() != null && booking.getPaymentExpiresAt().isBefore(now)) {
             throw new BusinessException("Đơn đặt vé đã hết thời hạn thanh toán 15 phút");
+        }
+        // Đồng hồ 15 phút CHỈ bắt đầu ở lần giữ ghế đầu tiên — tương ứng nút
+        // "Giữ chỗ và thanh toán" ở bước xem lại. Bản nháp DRAFT chuyển sang PENDING_PAYMENT tại đây.
+        boolean startedWindow = booking.getStatus() == BookingStatus.DRAFT
+                || booking.getPaymentExpiresAt() == null;
+        booking.startPaymentWindow(now, HOLD_DURATION_MINUTES);
+        if (startedWindow) {
+            bookingRepository.save(booking);
         }
         List<SeatHold> existingHolds = seatHoldRepository.findByBookingIdAndStatusIn(
                 bookingId, List.of(SeatHoldStatus.HOLD));
@@ -171,7 +181,7 @@ public class SeatHoldService {
             seatHold.setFlightSeat(flightSeat);
             LocalDateTime expiresAt = booking.getPaymentExpiresAt() != null
                     ? booking.getPaymentExpiresAt()
-                    : LocalDateTime.now().plusMinutes(HOLD_DURATION_MINUTES);
+                    : now.plusMinutes(HOLD_DURATION_MINUTES);
             seatHold.setHoldExpiresAt(expiresAt);
             BigDecimal surcharge = flightSeat.getSeatSurcharge() != null
                     ? flightSeat.getSeatSurcharge().setScale(2, RoundingMode.HALF_UP)
@@ -315,19 +325,25 @@ public class SeatHoldService {
     }
 
     /**
-     * Chuyển một đơn {@code PENDING_PAYMENT} quá hạn sang {@code EXPIRED}, giải phóng toàn bộ ghế
-     * đang giữ (nếu có) và trả voucher {@code RESERVED} về ví (nếu có).
+     * Đóng một bản nháp ({@code DRAFT}) hoặc đơn chờ thanh toán quá hạn: chuyển {@code EXPIRED},
+     * nhả ghế/voucher nhưng GIỮ NGUYÊN dòng đơn để tra cứu, đối soát khi khách phàn nàn.
      *
      * @return số lượt giữ ghế đã giải phóng
      */
     @Transactional
     public int expireBooking(Booking booking, LocalDateTime now) {
-        if (booking == null || booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
+        if (booking == null
+                || (booking.getStatus() != BookingStatus.PENDING_PAYMENT
+                    && booking.getStatus() != BookingStatus.DRAFT)) {
             return 0;
         }
+        boolean draft = booking.getStatus() == BookingStatus.DRAFT;
         int releasedSeats = 0;
         booking.setStatus(BookingStatus.EXPIRED);
         booking.setUpdatedAt(now);
+        if (draft) {
+            booking.setCancelReason(BookingService.DRAFT_ABANDONED_REASON);
+        }
         bookingRepository.save(booking);
 
         List<SeatHold> holds = seatHoldRepository.findByBookingIdAndStatusIn(
@@ -350,16 +366,23 @@ public class SeatHoldService {
                 userVoucherRepository.save(uv);
             }
         });
-        log.info("Đơn đặt vé {} đã quá hạn 15 phút -> chuyển sang EXPIRED", booking.getBookingCode());
-        notifyBookingExpired(booking);
+        if (draft) {
+            log.info("Bản nháp đơn đặt vé {} bị bỏ dở quá {} giờ -> chuyển EXPIRED (giữ lịch sử)",
+                    booking.getBookingCode(), DRAFT_TTL_HOURS);
+        } else {
+            log.info("Đơn đặt vé {} đã hết hạn thanh toán -> chuyển EXPIRED", booking.getBookingCode());
+            notifyBookingExpired(booking);
+        }
         return releasedSeats;
     }
 
     /**
      * Job định kỳ chạy mỗi 60 giây:
-     * 1. Quét các đơn {@code PENDING_PAYMENT} đã quá hạn {@code payment_expires_at} (15 phút),
+     * 1. Quét các đơn {@code PENDING_PAYMENT} đã vào bước giữ chỗ và quá hạn {@code payment_expires_at} (15 phút),
      *    đổi sang {@code EXPIRED}, giải phóng toàn bộ ghế đang giữ (nếu có) và trả voucher {@code RESERVED} về {@code AVAILABLE}.
-     * 2. Quét các bản ghi {@code seat_holds} lẻ đang {@code HOLD} đã quá {@code hold_expires_at} để nhả ghế về {@code AVAILABLE}.
+     * 2. Dọn bản nháp {@code DRAFT} bỏ dở quá {@link #DRAFT_TTL_HOURS} giờ (dựa trên lần hoạt động cuối)
+     *    — chỉ chuyển {@code EXPIRED}, giữ nguyên dữ liệu để đối soát.
+     * 3. Quét các bản ghi {@code seat_holds} lẻ đang {@code HOLD} đã quá {@code hold_expires_at} để nhả ghế về {@code AVAILABLE}.
      *
      * @return tổng số lượt giữ ghế đã được giải phóng
      */
@@ -369,14 +392,21 @@ public class SeatHoldService {
         LocalDateTime now = LocalDateTime.now();
         int releasedSeats = 0;
 
-        // 1. Xử lý các booking chờ thanh toán quá 15 phút (bất kể đã chọn ghế hay chưa)
+        // 1. Xử lý các booking đã giữ chỗ và quá 15 phút thanh toán
         List<Booking> expiredBookings = bookingRepository.findByStatusAndPaymentExpiresAtBefore(
                 BookingStatus.PENDING_PAYMENT, now);
         for (Booking booking : expiredBookings) {
             releasedSeats += expireBooking(booking, now);
         }
 
-        // 2. Xử lý các seat_holds lẻ quá hạn
+        // 2. Dọn bản nháp DRAFT bỏ dở quá lâu (dựa trên lần hoạt động cuối) — chỉ đổi trạng thái, KHÔNG xóa.
+        List<Booking> staleDrafts = bookingRepository.findByStatusAndUpdatedAtBefore(
+                BookingStatus.DRAFT, now.minusHours(DRAFT_TTL_HOURS));
+        for (Booking booking : staleDrafts) {
+            releasedSeats += expireBooking(booking, now);
+        }
+
+        // 3. Xử lý các seat_holds lẻ quá hạn
         List<SeatHold> expiredHolds = seatHoldRepository.findByStatusAndHoldExpiresAtBefore(
                 SeatHoldStatus.HOLD, now);
         for (SeatHold hold : expiredHolds) {
@@ -440,8 +470,9 @@ public class SeatHoldService {
         if (!booking.getUser().getId().equals(userId)) {
             throw new AppException(ErrorCode.ACCESS_DENIED, "Bạn không có quyền thao tác trên đơn đặt vé này");
         }
-        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
-            throw new BusinessException("Chỉ có thể chọn hoặc đổi ghế khi đơn đặt vé đang ở trạng thái PENDING_PAYMENT");
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT
+                && booking.getStatus() != BookingStatus.DRAFT) {
+            throw new BusinessException("Chỉ có thể chọn hoặc đổi ghế khi đơn đặt vé đang ở trạng thái DRAFT hoặc PENDING_PAYMENT");
         }
         return booking;
     }

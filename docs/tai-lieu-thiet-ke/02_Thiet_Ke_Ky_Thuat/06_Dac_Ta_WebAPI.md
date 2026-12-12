@@ -257,10 +257,11 @@
 | Endpoint | HTTP Method | Tên Chức năng API | Quyền hạn (Auth / Permission) |
 | :--- | :---: | :--- | :--- |
 | `/api/public/bookings/lookup` | `GET` | Tra cứu đặt chỗ công khai bằng `booking_code` + `email` | Public |
-| `/api/bookings` | `POST` | Tạo đơn đặt vé mới (`PENDING_PAYMENT`, hạn giữ chỗ 15 phút) | `BOOKING_CREATE` |
-| `/api/bookings` | `GET` | Danh sách các đơn đặt vé của chính tôi | `BOOKING_READ_SELF` |
+| `/api/bookings` | `POST` | Tạo/ghi đè bản nháp `DRAFT` ở bước hành khách (mỗi khách tối đa 1 bản nháp, chưa giữ ghế) | `BOOKING_CREATE` |
+| `/api/bookings` | `GET` | Danh sách các đơn đặt vé của chính tôi (mặc định ẩn `DRAFT`) | `BOOKING_READ_SELF` |
 | `/api/bookings/{id}` | `GET` | Xem chi tiết một đơn đặt vé của chính tôi | `BOOKING_READ_SELF` |
 | `/api/bookings/{id}/cancel` | `POST` | Hủy đơn đặt vé của chính tôi (giải phóng ghế, voucher, vé) | `BOOKING_CANCEL_SELF` |
+| `/api/bookings/{id}/checkout` | `POST` | Xác nhận giữ chỗ: `DRAFT → PENDING_PAYMENT`, bắt đầu đồng hồ 15 phút (idempotent) | `BOOKING_CREATE` |
 | `/api/bookings/{id}/passengers` | `POST` | Thêm hoặc cập nhật danh sách hành khách cho Booking | `PASSENGER_CREATE` |
 | `/api/bookings/{id}/seats/hold` | `POST` | Chọn và giữ ghế tạm thời 15 phút (khóa chống trùng 3 lớp) | `BOOKING_CREATE` |
 | `/api/bookings/{bookingId}/seats/hold/{seatHoldId}` | `DELETE` | Nhả ghế đang giữ tạm thời trong đơn đặt vé | `BOOKING_CREATE` |

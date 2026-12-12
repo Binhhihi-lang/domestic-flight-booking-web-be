@@ -381,6 +381,65 @@
               }
             }
           ]
+        },
+        {
+          "name": "09. Tuyến bay phổ biến cho trang chủ (GET /api/public/flights/popular-routes)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/public/flights/popular-routes?limit=4&days=30",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "public",
+                "flights",
+                "popular-routes"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "4"
+                },
+                {
+                  "key": "days",
+                  "value": "30"
+                }
+              ]
+            },
+            "description": "Tuyến bay phổ biến kèm giá người lớn thấp nhất trong các chuyến đang mở bán (30 ngày tới)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('code = 1000 và data là mảng', () => {",
+                  "    pm.expect(body.code).to.eql(1000);",
+                  "    pm.expect(Array.isArray(body.data)).to.eql(true);",
+                  "});",
+                  "if (body.data && body.data.length > 0) {",
+                  "    pm.test('Tuyến có giá và mã sân bay', () => {",
+                  "        pm.expect(body.data[0].departure_airport_code).to.be.a('string');",
+                  "        pm.expect(body.data[0].arrival_airport_code).to.be.a('string');",
+                  "        pm.expect(body.data[0].lowest_adult_price).to.be.above(0);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1168,7 +1227,7 @@
                 "bookings"
               ]
             },
-            "description": "Tạo booking nháp ở trạng thái `PENDING_PAYMENT`. Lưu ý: request dùng `{{flight_id}}` và `{{fare_class_id}}` đã lưu từ bước 01.",
+            "description": "Tạo/ghi đè bản nháp `DRAFT` ở bước hành khách với `payment_expires_at = null` (chưa giữ ghế, chưa chạy đồng hồ 15 phút). Lưu ý: request dùng `{{flight_id}}` và `{{fare_class_id}}` đã lưu từ bước 01.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"trip_type\": \"ONE_WAY\",\n  \"segments\": [\n    {\n      \"flight_id\": {{flight_id}},\n      \"fare_class_id\": {{fare_class_id}},\n      \"segment_order\": 1\n    }\n  ],\n  \"passengers\": [\n    {\n      \"full_name\": \"NGUYEN VAN TEST\",\n      \"gender\": \"MALE\",\n      \"birth_date\": \"1998-05-15\",\n      \"passenger_type\": \"ADULT\",\n      \"passport_number\": \"001098012345\",\n      \"phone\": \"0912345678\",\n      \"email\": \"khachhang.test@vinafly.vn\"\n    }\n  ]\n}",
@@ -1188,10 +1247,11 @@
                 "exec": [
                   "pm.test('Tạo booking thành công (201)', () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
-                  "pm.test('Trạng thái PENDING_PAYMENT & có order_code', () => {",
+                  "pm.test('Trạng thái DRAFT & có order_code', () => {",
                   "    pm.expect(body.code).to.eql(1000);",
-                  "    pm.expect(body.data.status).to.eql('PENDING_PAYMENT');",
+                  "    pm.expect(body.data.status).to.eql('DRAFT');",
                   "    pm.expect(body.data.order_code).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.data.payment_expires_at).to.eql(null);",
                   "});",
                   "pm.collectionVariables.set('booking_id', String(body.data.id));",
                   "pm.collectionVariables.set('order_code', String(body.data.order_code));",
@@ -1200,6 +1260,54 @@
                   "    pm.collectionVariables.set('passenger_id', String(body.data.passengers[0].id));",
                   "}",
                   "console.log('Created booking_id:', body.data.id, '| order_code:', body.data.order_code);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05b. Bắt đầu giữ chỗ & thanh toán — checkout 15 phút (POST /api/bookings/{{booking_id}}/checkout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_customer}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/checkout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "checkout"
+              ]
+            },
+            "description": "Xác nhận giữ chỗ: chuyển bản nháp `DRAFT` sang `PENDING_PAYMENT` và bắt đầu cửa sổ 15 phút cho đơn không chọn ghế cụ thể. Idempotent — gọi lại không đổi mốc hết hạn."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Checkout thành công (200)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Đã chuyển PENDING_PAYMENT và đặt payment_expires_at trong ~15 phút', () => {",
+                  "    pm.expect(body.code).to.eql(1000);",
+                  "    pm.expect(body.data.status).to.eql('PENDING_PAYMENT');",
+                  "    pm.expect(body.data.payment_expires_at).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.data.payment_expires_in_seconds).to.be.above(0);",
+                  "});"
                 ]
               }
             }
