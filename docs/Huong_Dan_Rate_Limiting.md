@@ -32,7 +32,7 @@ flowchart TD
     F --> G["RateLimitService.checkAndConsume(bucket, ip, max, window)"]
 
     G --> H{"Redis khả dụng?"}
-    H -- "Có" --> H1["Chạy Redis Lua Script nguyên tử (INCR + EXPIRE + TTL)"]
+    H -- "Có" --> H1["Chạy Redis Lua Script liền 1 mạch (INCR + EXPIRE + TTL)"]
     H -- "Lỗi / Không có Redis" --> H2["Fallback bộ đếm In-Memory (ConcurrentHashMap)"]
 
     H1 --> I{"count <= maxRequests?"}
@@ -86,7 +86,7 @@ rate_limit:<bucket>:<client_ip>
 Ví dụ: rate_limit:auth:203.0.113.10
 ```
 
-Thay vì gọi 2 lệnh rời `INCR` rồi `EXPIRE` (có nguy cơ app sập giữa 2 lệnh làm key sống vĩnh viễn và khóa IP mãi mãi), hệ thống dùng **1 đoạn Lua Script chạy nguyên tử (atomic) trên Redis**:
+Thay vì gọi 2 lệnh rời `INCR` rồi `EXPIRE` (có nguy cơ app sập giữa 2 lệnh làm key sống vĩnh viễn và khóa IP mãi mãi), hệ thống dùng **1 đoạn Lua Script chạy liền một mạch trong 1 bước duy nhất trên Redis** ("tăng số lần gọi và đặt thời gian tự hủy cùng lúc, không bị ngắt quãng giữa chừng"):
 1. Tăng bộ đếm `INCR key`.
 2. Nếu `count == 1`, đặt hạn sống `EXPIRE key windowSeconds`.
 3. Nếu vì lý do nào đó `TTL < 0`, tự phục hồi lại `EXPIRE`.
@@ -100,6 +100,11 @@ Trong `RateLimitFilter.shouldNotFilter(...)`, các đường dẫn sau luôn đ�
 - `OPTIONS` (CORS preflight từ trình duyệt).
 - Đường dẫn tĩnh / Swagger / WebSocket (không bắt đầu bằng `/api/`).
 - `/api/payments/vnpay/**`, `/api/payments/payos/**`, `/api/payments/callback` — vì cổng thanh toán thường gửi IPN từ một vài IP cố định; nếu chặn nhầm sẽ gây mất xác nhận đơn đã trả tiền.
+
+### 4.4 Phân biệt Key Rate Limit theo IP với Key Phiên/Quyền trong Redis
+Một điểm thường gây hiểu nhầm là tại sao Rate Limiting dùng Redis mà **không phụ thuộc vào việc người dùng đã đăng nhập**:
+- **Rate Limiting (`RateLimitService`):** Định danh theo **địa chỉ IP** (`rate_limit:<bucket>:<client_ip>`) và chạy ở `RateLimitFilter` (`Order: HIGHEST_PRECEDENCE + 10`) **trước** chuỗi lọc xác thực của Spring Security. Nhờ vậy, hệ thống chặn được ngay cả các request **chưa có JWT** (như tool brute-force mật khẩu vào `/api/auth/login` hay bot quét `/api/public/flights/search`).
+- **Nhận biết người dùng đăng nhập, thu hồi phiên & quyền RBAC:** Nằm ở các tập key Redis tách biệt do `CustomJwtDecoder` và `UserDetailsServiceImpl` quản lý (`InvalidatedToken` khi đăng xuất, `RevokedUserSession` khi khóa tài khoản/đổi quyền, `CachedAuthorities` để nạp quyền RBAC không cần truy vấn DB mỗi request).
 
 ---
 
@@ -139,6 +144,9 @@ Khai báo tại `RateLimitProperties.java` và `application.properties` (không 
 ```powershell
 .\domestic-flight-booking-web-backend\mvnw.cmd -s D:\Maven\.m2\settings.xml test -f domestic-flight-booking-web-backend\pom.xml -Dtest="RateLimitServiceTest,RateLimitApiIntegrationTest"
 ```
+**Vì sao không cần bật Redis vẫn chạy được test tự động?**
+- `RateLimitServiceTest` dùng Mockito giả lập (`@Mock`) `StringRedisTemplate` để kiểm tra cả 3 nhánh logic: Redis cho phép, Redis chặn vượt ngưỡng, và Redis lỗi kết nối → tự fallback sang `ConcurrentHashMap`.
+- `RateLimitApiIntegrationTest` dùng `@WebMvcTest(AuthController.class)` nên Spring chỉ dựng tầng Web/Filter mà không khởi tạo bean `StringRedisTemplate`. Khi đó `ObjectProvider<StringRedisTemplate>.getIfAvailable()` trả `null`, giúp kiểm chứng trọn vẹn luồng `RateLimitFilter` → `RateLimitService` (qua bộ đếm in-memory) → trả `HTTP 429` (`code: 1009`) và tách biệt IP qua header `X-Forwarded-For` ngay trên CI.
 
 ### Cách 2 — Thử trực tiếp trên local (`http://localhost:8080`)
 Gửi 17 lần liên tiếp vào `/api/auth/login` bằng PowerShell:
@@ -158,3 +166,32 @@ Gửi 17 lần liên tiếp vào `/api/auth/login` bằng PowerShell:
 Kết quả kỳ vọng:
 - **Lần 1 → 15:** `HTTP 400` (sai tài khoản/mật khẩu), `X-RateLimit-Remaining` giảm dần từ `14` về `0`.
 - **Lần 16 → 17:** **`HTTP 429`** kèm `Retry-After` (request đã bị chặn ngay ở `RateLimitFilter`).
+
+---
+
+## 7. Tổng quan Bảo mật & Chống tấn công cơ bản trong VinaFly (Kèm cách kiểm chứng)
+
+Ngoài Rate Limiting, hệ thống áp dụng phòng thủ nhiều lớp xuyên suốt Backend và Frontend:
+
+| Nguy cơ / Mục tiêu bảo mật | Lớp bảo vệ & File cài đặt thực tế | Cách kiểm chứng |
+|---|---|---|
+| **1. Brute-force / Spam / DoS ứng dụng** | `RateLimitFilter.java`, `RateLimitService.java`, `RateLimitProperties.java` (Redis Lua Script chạy liền 1 mạch + fallback in-memory, 4 bucket, HTTP `429` mã `1009`). | Tự động: `RateLimitServiceTest`, `RateLimitApiIntegrationTest`.<br>Thực tế: chạy script PowerShell 17 request ở Mục 6. |
+| **2. XSS (Cross-Site Scripting)** | **2 lớp:**<br>• Backend: `HtmlSanitizer.java` (Jsoup `Safelist.relaxed()`, lọc `<script>`, `<iframe>`, `onerror`, `javascript:` trước khi lưu `NewsService`).<br>• Frontend: Angular auto-escaping + `SanitizeService` (`sanitize.service.ts` dùng `DOMPurify` whitelist thẻ/thuộc tính & chỉ cho phép `https?\|mailto\|tel`). | Tự động BE: `HtmlSanitizerTest`.<br>Tự động FE: `sanitize.service.spec.ts`, `news-detail.spec.ts`. |
+| **3. SQL Injection (SQLi)** | 100% truy vấn dùng Spring Data JPA / JPQL (`@Param`) hoặc `JdbcTemplate` parameterized, không cộng chuỗi input người dùng vào câu SQL. | Kiểm thử trên runtime/Postman gửi payload `' OR '1'='1` vào ô tìm kiếm chuyến bay (`keyword`, `departure_airport_code`) → trả `200` rỗng hoặc `400` validate (`1001`), không lỗi SQL `500`. |
+| **4. IDOR (Truy cập chéo dữ liệu người khác)** | Các API self-service (`BookingService`, `SeatHoldService`, `PaymentService`, `NotificationService`, `VoucherCustomerController`) luôn đối chiếu chủ sở hữu `ownerId == userId` trích từ JWT `sub`, sai trả `403` (`1003`). Kênh chat WebSocket kiểm tra IDOR tại `WebSocketAuthChannelInterceptor.java`. | Tự động: `SeatHoldServiceTest`, `BookingServiceTest`, `WebSocketAuthChannelInterceptorTest`.<br>Thực tế: dùng JWT của user A gọi `/api/bookings/{id_cua_user_B}` → nhận `403` (`1003`). |
+| **5. Xác thực Stateless Slim JWT & Thu hồi phiên tức thời** | Mật khẩu băm `BCryptPasswordEncoder` (`SecurityConfig.java`). Slim JWT ký HS256 (`JwtService`) không nhồi `permissions`. `CustomJwtDecoder.java` kiểm tra Redis `InvalidatedToken` (logout) và `RevokedUserSession` (khóa tài khoản/đổi quyền). | Tự động: `JwtServiceTest`, `AuthServiceTest`, `AuthApiIntegrationTest`, `WebSocketAuthChannelInterceptorTest`.<br>Thực tế: gọi `/api/auth/logout` rồi dùng lại access token cũ → nhận `401` (`1002`). |
+| **6. Phân quyền RBAC & Chống leo thang đặc quyền** | `@EnableMethodSecurity` + `@PreAuthorize("hasAuthority('...')")` đặt tại từng method Controller; `SecurityConfig.java` khóa cứng `/api/public/**` chỉ cho `GET`; `RbacAccessGuard.java` chặn gán role `ADMIN` hoặc cấp quyền mình không có. | Tự động: `UserAdminRbacApiIntegrationTest`, `RbacAdminApiIntegrationTest`, `PublicFlightApiIntegrationTest`, `RbacAccessGuardTest`. |
+| **7. CORS & tắt CSRF có chủ đích** | `CorsConfig.java` chỉ mở đúng danh sách `CORS_ALLOWED_ORIGINS`. CSRF tắt có chủ đích vì hệ thống chạy hoàn toàn `STATELESS` dùng header `Authorization: Bearer <JWT>`, không lưu phiên bằng cookie. | Tự động: `PublicFlightApiIntegrationTest` (chặn `POST /api/public/**` không token → `401`).<br>Thực tế: kiểm tra `curl -H "Origin: https://evil.com"` không được phép nhận dữ liệu cross-origin. |
+| **8. Chống giả mạo Webhook/Callback thanh toán** | `VnpayGatewayService.java` kiểm tra chữ ký **HMAC-SHA512** (`verifySignature`) & đối chiếu số tiền (`04 Invalid amount`). `PayosGatewayService.java` kiểm tra chữ ký **HMAC-SHA256** (`MessageDigest.isEqual`). `app.payment.mock-enabled=false` trên Docker/Production. | Tự động: `VnpayAndPayosGatewayServiceTest`.<br>Thực tế: gửi IPN/Webhook giả sai chữ ký → VNPay trả `RspCode=97` (`Invalid Signature`), payOS từ chối `INVALID_SIGNATURE`. |
+| **9. Chống lộ thông tin lỗi & Giới hạn Upload** | `GlobalExceptionHandler.java` bắt toàn bộ ngoại lệ, ẩn stack trace (lỗi hệ thống trả `500` mã `9999`). Upload giới hạn `6MB` ở Servlet (`application.properties`) và kiểm tra tối đa `5MB` + whitelist MIME (`JPEG`, `PNG`, `WEBP`, `GIF`, `SVG`) + chống path traversal trong `ImageUploadService.java`. | Tự động: `GlobalExceptionHandlerTest`, `ImageUploadServiceTest`. |
+
+### Lệnh chạy nhanh toàn bộ kiểm chứng bảo mật tự động
+
+- **Backend (Maven — `BypassSandbox: true` trên Windows do Mockito/ByteBuddy):**
+```powershell
+.\domestic-flight-booking-web-backend\mvnw.cmd -s D:\Maven\.m2\settings.xml test -f domestic-flight-booking-web-backend\pom.xml -Dtest="RateLimitServiceTest,RateLimitApiIntegrationTest,HtmlSanitizerTest,AuthApiIntegrationTest,UserAdminRbacApiIntegrationTest,RbacAdminApiIntegrationTest,PublicFlightApiIntegrationTest,RbacAccessGuardTest,JwtServiceTest,WebSocketAuthChannelInterceptorTest,VnpayAndPayosGatewayServiceTest,GlobalExceptionHandlerTest,SeatHoldServiceTest"
+```
+- **Frontend (Vitest — kiểm thử chống XSS):**
+```powershell
+cd domestic-flight-booking-web-frontend; npx ng test --watch=false --filter "SanitizeService|ClientNewsDetail"
+```

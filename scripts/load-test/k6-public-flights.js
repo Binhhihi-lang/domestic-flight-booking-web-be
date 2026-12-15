@@ -7,6 +7,7 @@ import { check, sleep } from 'k6';
  *   k6 run domestic-flight-booking-web-backend/scripts/load-test/k6-public-flights.js
  * Tùy biến thông số:
  *   k6 run -e BASE_URL=http://localhost:8080 -e VUS=30 -e DURATION=30s k6-public-flights.js
+ *   k6 run -e BASE_URL=https://datvemaybaynd.me/ -e VUS=500 -e DURATION=30s k6-public-flights.js 
  */
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 
