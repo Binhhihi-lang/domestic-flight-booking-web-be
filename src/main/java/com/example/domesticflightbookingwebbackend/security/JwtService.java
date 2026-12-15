@@ -80,7 +80,7 @@ public class JwtService {
                 .expirationTime(Date.from(expiry))
                 .jwtID(UUID.randomUUID().toString())
                 .claim(CLAIM_TYPE, type)
-                .claim(CLAIM_ROLES, List.of("ROLE_" + user.getRole().getName()));
+                .claim(CLAIM_ROLES, user.getRoleNames().stream().map(n -> "ROLE_" + n).toList());
 
         Payload payload = new Payload(claims.build().toJSONObject());
         JWSObject jws = new JWSObject(header, payload);

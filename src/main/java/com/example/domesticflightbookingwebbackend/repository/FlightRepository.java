@@ -230,4 +230,75 @@ public interface FlightRepository extends JpaRepository<Flight, Long>, JpaSpecif
     List<Flight> findFlightsInWindow(
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
+
+    /**
+     * Tổng hợp tuyến bay phổ biến cho trang chủ: giá người lớn thấp nhất, số chuyến và số hãng
+     * đang mở bán trong khoảng {@code [now, until)}. Xếp hạng theo số booking CONFIRMED phát sinh
+     * trong 30 ngày gần nhất, sau đó theo số chuyến rồi giá tăng dần.
+     *
+     * @return mỗi dòng gồm: mã sân bay đi, tên thành phố đi, mã sân bay đến, tên thành phố đến,
+     *         ảnh thành phố đến, giá người lớn thấp nhất, số chuyến, số hãng, thời gian bay (phút)
+     */
+    @Query(value = """
+            WITH active_fares AS (
+                SELECT ff.flight_id, MIN(ff.base_fare + ff.tax_fee) AS min_price
+                FROM flight_fares ff
+                WHERE ff.effective_from <= :now
+                  AND (ff.effective_to IS NULL OR ff.effective_to > :now)
+                GROUP BY ff.flight_id
+            ),
+            route_flights AS (
+                SELECT f.departure_airport_id AS dep_id,
+                       f.arrival_airport_id AS arr_id,
+                       COUNT(DISTINCT f.id) AS flight_count,
+                       COUNT(DISTINCT f.airline_id) AS airline_count,
+                       MIN(af.min_price) AS lowest_price,
+                       MIN(CAST(EXTRACT(EPOCH FROM (f.scheduled_arrival - f.scheduled_departure)) / 60 AS integer))
+                           AS duration_minutes
+                FROM flights f
+                JOIN active_fares af ON af.flight_id = f.id
+                WHERE f.is_deleted = false
+                  AND f.sales_status = 'OPEN'
+                  AND f.operation_status <> 'CANCELLED'
+                  AND f.scheduled_departure >= :now
+                  AND f.scheduled_departure < :until
+                GROUP BY f.departure_airport_id, f.arrival_airport_id
+            ),
+            route_demand AS (
+                SELECT f.departure_airport_id AS dep_id,
+                       f.arrival_airport_id AS arr_id,
+                       COUNT(*) AS booking_count
+                FROM booking_segments bs
+                JOIN bookings b ON b.id = bs.booking_id
+                JOIN flights f ON f.id = bs.flight_id
+                WHERE b.status = 'CONFIRMED'
+                  AND b.created_at >= :demandFrom
+                GROUP BY f.departure_airport_id, f.arrival_airport_id
+            )
+            SELECT dep.airport_code,
+                   depc.city_name,
+                   arr.airport_code,
+                   arrc.city_name,
+                   arrc.image_url,
+                   rf.lowest_price,
+                   rf.flight_count,
+                   rf.airline_count,
+                   rf.duration_minutes
+            FROM route_flights rf
+            JOIN airports dep ON dep.id = rf.dep_id
+            JOIN cities depc ON depc.id = dep.city_id
+            JOIN airports arr ON arr.id = rf.arr_id
+            JOIN cities arrc ON arrc.id = arr.city_id
+            LEFT JOIN route_demand rd ON rd.dep_id = rf.dep_id AND rd.arr_id = rf.arr_id
+            WHERE dep.is_deleted = false AND arr.is_deleted = false
+            ORDER BY COALESCE(rd.booking_count, 0) DESC,
+                     rf.flight_count DESC,
+                     rf.lowest_price ASC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<Object[]> findPopularRoutes(
+            @Param("now") LocalDateTime now,
+            @Param("until") LocalDateTime until,
+            @Param("demandFrom") LocalDateTime demandFrom,
+            @Param("limit") int limit);
 }

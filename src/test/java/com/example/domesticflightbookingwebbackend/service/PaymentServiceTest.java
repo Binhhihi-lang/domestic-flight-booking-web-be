@@ -11,11 +11,13 @@ import com.example.domesticflightbookingwebbackend.entity.User;
 import com.example.domesticflightbookingwebbackend.entity.UserVoucher;
 import com.example.domesticflightbookingwebbackend.entity.UserVoucherStatus;
 import com.example.domesticflightbookingwebbackend.exception.AppException;
+import com.example.domesticflightbookingwebbackend.exception.BusinessException;
 import com.example.domesticflightbookingwebbackend.exception.ErrorCode;
 import com.example.domesticflightbookingwebbackend.repository.BookingRepository;
 import com.example.domesticflightbookingwebbackend.repository.PaymentRepository;
 import com.example.domesticflightbookingwebbackend.repository.UserVoucherRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -31,6 +33,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("PaymentService — Khởi tạo thanh toán, callback VNPay idempotent và chống IDOR")
 class PaymentServiceTest {
 
     private PaymentRepository paymentRepository;
@@ -57,7 +60,8 @@ class PaymentServiceTest {
     }
 
     @Test
-    void create_vnPayPending_traPaymentUrlVaRetryCount() {
+    @DisplayName("create: khởi tạo thanh toán VNPay PENDING trả về URL cổng thanh toán và retryCount")
+    void create_phuongThucVnPay_traPaymentUrlVaRetryCount() {
         Booking booking = pendingBooking(1049L, 1L);
         when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
         when(paymentRepository.countByBookingId(1049L)).thenReturn(1L);
@@ -77,6 +81,7 @@ class PaymentServiceTest {
     }
 
     @Test
+    @DisplayName("create: chặn người khác tạo giao dịch thanh toán cho booking (chống IDOR — 1003)")
     void create_khongPhaiChuSoHuuBooking_nem1003ChongIdor() {
         Booking booking = pendingBooking(1049L, 2L);
         when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
@@ -88,7 +93,35 @@ class PaymentServiceTest {
     }
 
     @Test
-    void handleCallback_success_xacNhanBookingGheBookedVoucherUsedVaXuatETicket() {
+    @DisplayName("create: từ chối thanh toán bản nháp DRAFT (chưa xác nhận giữ chỗ)")
+    void create_banNhapDraft_nemBusinessException() {
+        Booking booking = pendingBooking(1049L, 1L);
+        booking.setStatus(BookingStatus.DRAFT);
+        booking.setPaymentExpiresAt(null);
+        when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
+
+        assertThatThrownBy(() -> service.create(1L, 1049L, new PaymentRequest("VNPAY", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chưa xác nhận giữ chỗ");
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    @DisplayName("create: từ chối thanh toán đơn nháp chưa giữ chỗ (payment_expires_at = NULL)")
+    void create_donNhapChuaGiuCho_nemBusinessException() {
+        Booking booking = pendingBooking(1049L, 1L);
+        booking.setPaymentExpiresAt(null);
+        when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
+
+        assertThatThrownBy(() -> service.create(1L, 1049L, new PaymentRequest("VNPAY", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chưa giữ chỗ");
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    @DisplayName("handleCallback: thanh toán SUCCESS xác nhận booking, chốt ghế BOOKED, đánh dấu voucher USED và phát hành E-Ticket")
+    void handleCallback_thanhToanSuccess_xacNhanBookingVaXuatETicket() {
         Booking booking = pendingBooking(1049L, 1L);
         Payment payment = new Payment();
         payment.setId(500L);
@@ -121,7 +154,8 @@ class PaymentServiceTest {
     }
 
     @Test
-    void handleCallback_goiLapLaiCungGatewayTransactionId_idempotentKhongXuatVeTrung() {
+    @DisplayName("handleCallback: gọi lặp lại cùng gatewayTransactionId xử lý idempotent, không xuất vé trùng")
+    void handleCallback_lapLaiCungTransactionId_idempotentKhongXuatVeTrung() {
         Booking booking = pendingBooking(1049L, 1L);
         booking.setStatus(BookingStatus.CONFIRMED);
 
@@ -150,7 +184,8 @@ class PaymentServiceTest {
     }
 
     @Test
-    void handleCallback_failed_giuBookingPendingDeKhachRetry() {
+    @DisplayName("handleCallback: thanh toán FAILED giữ nguyên booking PENDING_PAYMENT để khách thanh toán lại")
+    void handleCallback_thanhToanFailed_giuBookingPendingDeRetry() {
         Booking booking = pendingBooking(1049L, 1L);
         Payment payment = new Payment();
         payment.setId(501L);

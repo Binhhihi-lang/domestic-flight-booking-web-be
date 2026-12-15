@@ -18,6 +18,7 @@ import com.example.domesticflightbookingwebbackend.repository.FlightFareReposito
 import com.example.domesticflightbookingwebbackend.repository.FlightRepository;
 import com.example.domesticflightbookingwebbackend.repository.FlightSeatRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -31,6 +32,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@DisplayName("FlightFareService — Bảng giá vé 3 đối tượng, kiểm tra chồng lấn và làm tròn")
 class FlightFareServiceTest {
 
     private FlightFareRepository flightFareRepository;
@@ -63,7 +65,8 @@ class FlightFareServiceTest {
     }
 
     @Test
-    void create_tinhDungGiaAdultChild75Infant10() {
+    @DisplayName("create: tính đúng giá Adult (100%), Child (75%) và Infant (10%)")
+    void create_duLieuHopLe_tinhDungGiaAdultChild75Infant10() {
         Flight flight = flight(55L, "VN165", 1L, "VN");
         FareClass fc = fareClass(2L, "VN_ECON_SAVER", SeatClass.ECONOMY, 1L, "VN");
 
@@ -91,6 +94,7 @@ class FlightFareServiceTest {
     }
 
     @Test
+    @DisplayName("create: từ chối tạo giá vé khi khoảng hiệu lực bị chồng lấn (1006)")
     void create_trungKhoangHieuLuc_nem1006() {
         Flight flight = flight(55L, "VN165", 1L, "VN");
         FareClass fc = fareClass(2L, "VN_ECON_SAVER", SeatClass.ECONOMY, 1L, "VN");
@@ -115,6 +119,7 @@ class FlightFareServiceTest {
     }
 
     @Test
+    @DisplayName("create: ném BusinessException (1006) khi effective_to đứng trước effective_from")
     void create_effectiveToTruocEffectiveFrom_nem1006() {
         Flight flight = flight(55L, "VN165", 1L, "VN");
         FareClass fc = fareClass(2L, "VN_ECON_SAVER", SeatClass.ECONOMY, 1L, "VN");
@@ -136,6 +141,7 @@ class FlightFareServiceTest {
     }
 
     @Test
+    @DisplayName("create: chặn gắn hạng vé của hãng khác với hãng khai thác chuyến bay (1006)")
     void create_hangVeKhacHangChuyenBay_nem1006() {
         Flight flight = flight(55L, "VN165", 1L, "VN");
         FareClass vjFare = fareClass(9L, "VJ_ECON_SAVER", SeatClass.ECONOMY, 2L, "VJ");
@@ -157,7 +163,8 @@ class FlightFareServiceTest {
     }
 
     @Test
-    void getPricedFares_traVeGiaKemSoGheTrongVaChinhSachHoan() {
+    @DisplayName("getPricedFares: trả về giá 3 đối tượng kèm số ghế trống và chính sách hoàn vé")
+    void getPricedFares_chuyenBayHopLe_traGiaKemGheTrongVaChinhSachHoan() {
         Flight flight = flight(55L, "VN165", 1L, "VN");
         FareClass fc = fareClass(2L, "VN_ECON_FLEX", SeatClass.ECONOMY, 1L, "VN");
         FlightFare ff = new FlightFare();
@@ -211,6 +218,7 @@ class FlightFareServiceTest {
     }
 
     @Test
+    @DisplayName("update: cập nhật giá 3 đối tượng và làm tròn HALF_UP chính xác")
     void update_thayDoiGiaVe_capNhatGiaBaDoiTuongVaLamTronHalfUp() {
         Flight flight = flight(55L, "VN165", 1L, "VN");
         FareClass fc = fareClass(2L, "VN_ECON_FLEX", SeatClass.ECONOMY, 1L, "VN");
@@ -241,6 +249,7 @@ class FlightFareServiceTest {
     }
 
     @Test
+    @DisplayName("update: chặn cập nhật khi khoảng thời gian hiệu lực mới chồng lấn dòng giá khác (1006)")
     void update_chongKhoangHieuLuc_nem1006() {
         Flight flight = flight(55L, "VN165", 1L, "VN");
         FareClass fc = fareClass(2L, "VN_ECON_FLEX", SeatClass.ECONOMY, 1L, "VN");
@@ -265,6 +274,7 @@ class FlightFareServiceTest {
     }
 
     @Test
+    @DisplayName("list: báo lỗi khi ngày lọc validTo nhỏ hơn validFrom")
     void list_validToTruocValidFrom_nemBusinessException() {
         var query = new com.example.domesticflightbookingwebbackend.common.ListQuery();
         assertThatThrownBy(() -> service.list(
@@ -276,7 +286,8 @@ class FlightFareServiceTest {
     }
 
     @Test
-    void listOverlaps_traDanhSachPhanTrangCacDongBiTrung() {
+    @DisplayName("listOverlaps: trả về danh sách phân trang các dòng giá vé bị chồng lấn hiệu lực")
+    void listOverlaps_coDuLieuTrung_traDanhSachPhanTrang() {
         Flight flight = flight(55L, "VN165", 1L, "VN");
         FareClass fc = fareClass(2L, "VN_ECON_SAVER", SeatClass.ECONOMY, 1L, "VN");
         FlightFare f1 = new FlightFare();

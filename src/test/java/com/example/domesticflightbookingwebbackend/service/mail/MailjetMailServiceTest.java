@@ -1,6 +1,7 @@
 package com.example.domesticflightbookingwebbackend.service.mail;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -27,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@DisplayName("MailjetMailService — Gửi email qua Mailjet v3.1 với Basic Auth và xử lý lỗi an toàn")
 class MailjetMailServiceTest {
 
     private RecordingRequestFactory requestFactory;
@@ -41,7 +43,8 @@ class MailjetMailServiceTest {
     }
 
     @Test
-    void sendPasswordReset_khiMailDisabled_khongGoiHttp() {
+    @DisplayName("sendPasswordReset: không gọi HTTP khi tính năng gửi mail đang tắt")
+    void sendPasswordReset_mailDisabled_khongGoiHttp() {
         MailjetMailService service = new MailjetMailService(
                 restClient,
                 false,
@@ -64,7 +67,8 @@ class MailjetMailServiceTest {
     }
 
     @Test
-    void sendPasswordReset_khiThieuApiKey_khongGoiHttp() {
+    @DisplayName("sendPasswordReset: không gọi HTTP khi thiếu API key của Mailjet")
+    void sendPasswordReset_thieuApiKey_khongGoiHttp() {
         MailjetMailService service = new MailjetMailService(
                 restClient,
                 true,
@@ -87,7 +91,8 @@ class MailjetMailServiceTest {
     }
 
     @Test
-    void sendPasswordReset_khiCauHinhDayDu_goiMailjetV31VoiBasicAuthVaPayloadChuan() {
+    @DisplayName("sendPasswordReset: gửi Basic Auth và payload Messages chuẩn tới Mailjet v3.1")
+    void sendPasswordReset_cauHinhDayDu_goiMailjetV31VoiBasicAuthChuan() {
         MailjetMailService service = new MailjetMailService(
                 restClient,
                 true,
@@ -128,7 +133,8 @@ class MailjetMailServiceTest {
     }
 
     @Test
-    void sendPasswordReset_khiMailjetTraLoi401_nemRestClientResponseException() {
+    @DisplayName("sendPasswordReset: ném RestClientResponseException khi Mailjet trả về 401 Unauthorized")
+    void sendPasswordReset_mailjetTra401_nemRestClientResponseException() {
         requestFactory.responseStatus = HttpStatus.UNAUTHORIZED;
         requestFactory.responseBody = "{\"ErrorMessage\":\"API key authentication/authorization failure\"}";
 
@@ -153,7 +159,8 @@ class MailjetMailServiceTest {
     }
 
     @Test
-    void sendBookingConfirmation_khiCauHinhDayDu_guiMaPnrVaDanhSachVeDienTu() {
+    @DisplayName("sendBookingConfirmation: gửi email xác nhận vé điện tử qua Mailjet chứa đủ mã PNR")
+    void sendBookingConfirmation_cauHinhDayDu_guiMaPnrVaDanhSachVe() {
         MailjetMailService service = new MailjetMailService(
                 restClient,
                 true,
@@ -187,7 +194,8 @@ class MailjetMailServiceTest {
     }
 
     @Test
-    void sendBookingConfirmation_khiMailjetLoi_khongNemExceptionLamHongGiaoDichXuatVe() {
+    @DisplayName("sendBookingConfirmation: không ném exception khi Mailjet lỗi để giao dịch xuất vé vẫn hoàn tất")
+    void sendBookingConfirmation_mailjetTraLoiHttp_khongNemException() {
         requestFactory.responseStatus = HttpStatus.BAD_REQUEST;
         requestFactory.responseBody = "{\"ErrorMessage\":\"Sender address is not validated\"}";
 

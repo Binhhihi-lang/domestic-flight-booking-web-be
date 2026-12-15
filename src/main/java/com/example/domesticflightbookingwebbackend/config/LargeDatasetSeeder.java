@@ -537,12 +537,19 @@ public class LargeDatasetSeeder {
 
     private void upsertUser(String email, String passwordHash, String fullName, String phone, String avatarUrl, String roleName) {
         jdbcTemplate.update("""
-                INSERT INTO users (email, password_hash, full_name, phone, avatar_url, role_id, is_active, is_deleted)
-                SELECT ?, ?, ?, ?, ?, r.id, true, false
-                FROM roles r
-                WHERE r.name = ?
+                INSERT INTO users (email, password_hash, full_name, phone, avatar_url, is_active, is_deleted)
+                SELECT ?, ?, ?, ?, ?, true, false
+                WHERE EXISTS (SELECT 1 FROM roles r WHERE r.name = ?)
                   AND NOT EXISTS (SELECT 1 FROM users u WHERE LOWER(u.email) = LOWER(?) AND u.is_deleted = false)
                 """, email, passwordHash, fullName, phone, avatarUrl, roleName, email);
+        jdbcTemplate.update("""
+                INSERT INTO user_roles (user_id, role_id)
+                SELECT u.id, r.id
+                FROM users u
+                JOIN roles r ON r.name = ?
+                WHERE LOWER(u.email) = LOWER(?) AND u.is_deleted = false
+                ON CONFLICT DO NOTHING
+                """, roleName, email);
     }
 
     private void seedNewsAndPromotionVoucherScopes() {

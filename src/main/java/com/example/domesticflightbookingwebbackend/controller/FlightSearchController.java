@@ -7,6 +7,7 @@ import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightDet
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightSearchResult;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightSeatMapResponse;
+import com.example.domesticflightbookingwebbackend.dto.response.flight.PopularRouteResponse;
 import com.example.domesticflightbookingwebbackend.entity.Airport;
 import com.example.domesticflightbookingwebbackend.entity.TripType;
 import com.example.domesticflightbookingwebbackend.exception.AppException;
@@ -83,6 +84,17 @@ public class FlightSearchController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate departureDate) {
         return ApiResponse.success(flightService.listPublic(
                 query, airlineId, departureAirportId, arrivalAirportId, departureDate));
+    }
+
+    /**
+     * Tuyến bay phổ biến cho trang chủ ({@code GET /api/public/flights/popular-routes}).
+     * Giá là mức người lớn thấp nhất trong các chuyến đang mở bán của tuyến — không hardcode ở FE.
+     */
+    @GetMapping("/popular-routes")
+    public ApiResponse<List<PopularRouteResponse>> popularRoutes(
+            @RequestParam(name = "limit", defaultValue = "4") int limit,
+            @RequestParam(name = "days", defaultValue = "30") int days) {
+        return ApiResponse.success(flightService.getPopularRoutes(limit, days));
     }
 
     @GetMapping("/{id}")

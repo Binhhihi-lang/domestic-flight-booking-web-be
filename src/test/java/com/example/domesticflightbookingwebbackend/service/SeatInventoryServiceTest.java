@@ -15,6 +15,7 @@ import com.example.domesticflightbookingwebbackend.repository.AircraftSeatReposi
 import com.example.domesticflightbookingwebbackend.repository.FlightRepository;
 import com.example.domesticflightbookingwebbackend.repository.FlightSeatRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("SeatInventoryService — Sinh tồn ghế, khóa/mở khóa atomic và đối soát trạng thái")
 class SeatInventoryServiceTest {
 
     private FlightSeatRepository flightSeatRepository;
@@ -50,7 +52,8 @@ class SeatInventoryServiceTest {
     }
 
     @Test
-    void generateInventory_sinhDuGheTuAircraftSeats() {
+    @DisplayName("generateInventory: sinh đủ tồn ghế chuyến bay từ sơ đồ ghế máy bay")
+    void generateInventory_duSoDoGhe_sinhDuTonGheChuyenBay() {
         Aircraft aircraft = aircraft(3L, "VN-A321-05", 2);
         Flight flight = flight(55L, "VN165", aircraft);
 
@@ -81,6 +84,7 @@ class SeatInventoryServiceTest {
     }
 
     @Test
+    @DisplayName("generateInventory: chặn sinh tồn ghế khi máy bay chưa cấu hình đủ sơ đồ ghế (1006)")
     void generateInventory_mayBayChuaDuSoDoGhe_nem1006() {
         Aircraft aircraft = aircraft(3L, "VN-A321-05", 180);
         Flight flight = flight(55L, "VN165", aircraft);
@@ -95,7 +99,8 @@ class SeatInventoryServiceTest {
     }
 
     @Test
-    void block_usesAtomicUpdateWithoutMutatingTheManagedSeat() {
+    @DisplayName("block: khóa ghế bằng câu UPDATE nguyên tử mà không save đè entity")
+    void block_gheAvailable_khoaGheBangUpdateNguyenTu() {
         FlightSeat seat = new FlightSeat();
         seat.setId(500L);
         seat.setSeatCode("12A");
@@ -110,7 +115,8 @@ class SeatInventoryServiceTest {
     }
 
     @Test
-    void unblock_doiTrangThaiThanhCong() {
+    @DisplayName("unblock: mở khóa ghế đang BLOCKED về trạng thái AVAILABLE")
+    void unblock_gheDangBlocked_moKhoaVeAvailable() {
         FlightSeat seat = new FlightSeat();
         seat.setId(500L);
         seat.setSeatCode("12A");
@@ -124,7 +130,8 @@ class SeatInventoryServiceTest {
     }
 
     @Test
-    void block_khiKhachVuaGiuCungLuc_nemBusinessException() {
+    @DisplayName("block: báo lỗi nếu ngay lúc khóa có khách khác vừa giữ hoặc đặt ghế đó")
+    void block_khachVuaGiuCungLuc_nemBusinessException() {
         FlightSeat seat = new FlightSeat();
         seat.setId(502L);
         seat.setSeatCode("12C");
@@ -139,6 +146,7 @@ class SeatInventoryServiceTest {
     }
 
     @Test
+    @DisplayName("block: từ chối khóa ghế đã bán BOOKED (1006)")
     void block_gheDangBooked_nem1006() {
         FlightSeat seat = new FlightSeat();
         seat.setId(501L);
@@ -153,7 +161,8 @@ class SeatInventoryServiceTest {
     }
 
     @Test
-    void saveInventory_capNhatSurchargeVaStatus() {
+    @DisplayName("saveInventory: cập nhật phụ thu và trạng thái từng ghế trong danh sách")
+    void saveInventory_thayDoiPhuThuVaStatus_capNhatThanhCong() {
         Aircraft aircraft = aircraft(3L, "VN-A321-05", 1);
         Flight flight = flight(55L, "VN165", aircraft);
         SeatType eco = seatType(1L, "ECO", SeatClass.ECONOMY, BigDecimal.ZERO);
@@ -184,7 +193,8 @@ class SeatInventoryServiceTest {
     }
 
     @Test
-    void hold_goiUpdateNguyenTu() {
+    @DisplayName("hold: trả kết quả theo câu UPDATE nguyên tử holdSeatAtomically")
+    void hold_goiUpdateNguyenTu_traKetQuaDung() {
         when(flightSeatRepository.holdSeatAtomically(900L)).thenReturn(1);
         when(flightSeatRepository.holdSeatAtomically(901L)).thenReturn(0);
 
@@ -193,7 +203,8 @@ class SeatInventoryServiceTest {
     }
 
     @Test
-    void reconcileSeatStatuses_nhaGheHoldMoCoiVaDongBoConfirmedThanhBooked() {
+    @DisplayName("reconcileSeatStatuses: nhả ghế HOLD mồ côi và đồng bộ ghế đã CONFIRMED thành BOOKED")
+    void reconcileSeatStatuses_saiLechTrangThai_nhaHoldMoCoiVaDongBoBooked() {
         var seatHoldRepo = mock(com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository.class);
         service.setSeatHoldRepository(seatHoldRepo);
 

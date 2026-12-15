@@ -8,6 +8,7 @@ import com.example.domesticflightbookingwebbackend.exception.ResourceNotFoundExc
 import com.example.domesticflightbookingwebbackend.mapper.AirlineMapper;
 import com.example.domesticflightbookingwebbackend.repository.AirlineRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -21,6 +22,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** Test service master data (mẫu Airline) với repository mock. */
+@DisplayName("AirlineService — CRUD danh mục hãng hàng không")
 class AirlineServiceTest {
 
     private AirlineRepository repository;
@@ -33,7 +35,8 @@ class AirlineServiceTest {
     }
 
     @Test
-    void create_chuanHoaCodeVaTraResponse() {
+    @DisplayName("create: chuẩn hóa mã hãng bay in hoa và trả về AirlineResponse")
+    void create_maHangVietThuong_chuanHoaInHoaVaTraResponse() {
         when(repository.existsByAirlineCodeAndIsDeletedFalse("VJ")).thenReturn(false);
         when(repository.save(any(Airline.class))).thenAnswer(inv -> {
             Airline a = inv.getArgument(0);
@@ -50,7 +53,8 @@ class AirlineServiceTest {
     }
 
     @Test
-    void create_trungCodeNem1005() {
+    @DisplayName("create: ném DuplicateResourceException (1005) khi trùng mã hãng và không lưu")
+    void create_trungMaHang_nem1005VaKhongLuu() {
         when(repository.existsByAirlineCodeAndIsDeletedFalse("VN")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(new AirlineRequest(
@@ -61,7 +65,8 @@ class AirlineServiceTest {
     }
 
     @Test
-    void create_statusNullMacDinhActive() {
+    @DisplayName("create: trạng thái null mặc định gán thành ACTIVE")
+    void create_statusNull_macDinhActive() {
         when(repository.existsByAirlineCodeAndIsDeletedFalse("QH")).thenReturn(false);
         when(repository.save(any(Airline.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -72,7 +77,8 @@ class AirlineServiceTest {
     }
 
     @Test
-    void getById_khongTonTaiNem1004() {
+    @DisplayName("getById: ném ResourceNotFoundException (1004) khi không tìm thấy hãng bay")
+    void getById_khongTonTai_nem1004() {
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getById(99L))
@@ -80,7 +86,8 @@ class AirlineServiceTest {
     }
 
     @Test
-    void delete_laSoftDeleteKhongXoaCung() {
+    @DisplayName("delete: thực hiện xóa mềm (soft delete), không xóa cứng khỏi DB")
+    void delete_hangTonTai_xoaMemKhongXoaCung() {
         Airline airline = new Airline();
         airline.setId(3L);
         airline.setIsActive(true);
@@ -97,7 +104,8 @@ class AirlineServiceTest {
     }
 
     @Test
-    void toggleActive_doiCoIsActive() {
+    @DisplayName("toggleActive: cập nhật cờ hoạt động isActive và trả về status tương ứng")
+    void toggleActive_truyenTrangThaiMoi_doiCoIsActive() {
         Airline airline = new Airline();
         airline.setId(4L);
         airline.setIsActive(true);
@@ -110,7 +118,8 @@ class AirlineServiceTest {
     }
 
     @Test
-    void update_khongDoiCode() {
+    @DisplayName("update: cập nhật thông tin hãng bay nhưng giữ nguyên mã hãng gốc")
+    void update_duLieuMoi_capNhatTenVaGiuNguyenMaHang() {
         Airline airline = new Airline();
         airline.setId(5L);
         airline.setAirlineCode("VN");

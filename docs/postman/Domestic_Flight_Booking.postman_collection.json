@@ -340,6 +340,106 @@
               }
             }
           ]
+        },
+        {
+          "name": "08. Cấu hình cổng thanh toán công khai (GET /api/payments/config)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/payments/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "config"
+              ]
+            },
+            "description": "Kiểm tra cấu hình chế độ mock cổng thanh toán công khai."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "const payCfg = pm.response.json();",
+                  "pm.test('code = 1000 & có mock_enabled', () => {",
+                  "    pm.expect(payCfg.code).to.eql(1000);",
+                  "    pm.expect(typeof payCfg.data.mock_enabled).to.eql('boolean');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09. Tuyến bay phổ biến cho trang chủ (GET /api/public/flights/popular-routes)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/public/flights/popular-routes?limit=4&days=30",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "public",
+                "flights",
+                "popular-routes"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "4"
+                },
+                {
+                  "key": "days",
+                  "value": "30"
+                }
+              ]
+            },
+            "description": "Tuyến bay phổ biến kèm giá người lớn thấp nhất trong các chuyến đang mở bán (30 ngày tới)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('code = 1000 và data là mảng', () => {",
+                  "    pm.expect(body.code).to.eql(1000);",
+                  "    pm.expect(Array.isArray(body.data)).to.eql(true);",
+                  "});",
+                  "if (body.data && body.data.length > 0) {",
+                  "    pm.test('Tuyến có giá và mã sân bay', () => {",
+                  "        pm.expect(body.data[0].departure_airport_code).to.be.a('string');",
+                  "        pm.expect(body.data[0].arrival_airport_code).to.be.a('string');",
+                  "        pm.expect(body.data[0].lowest_adult_price).to.be.above(0);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -866,7 +966,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/public/flights/search?adults=1&trip_type=ONE_WAY",
+              "raw": "{{base_url}}/api/public/flights/search?departure_airport_code=HAN&arrival_airport_code=SGN&departure_date={{search_date}}&adults=1&trip_type=ONE_WAY",
               "host": [
                 "{{base_url}}"
               ],
@@ -877,6 +977,18 @@
                 "search"
               ],
               "query": [
+                {
+                  "key": "departure_airport_code",
+                  "value": "HAN"
+                },
+                {
+                  "key": "arrival_airport_code",
+                  "value": "SGN"
+                },
+                {
+                  "key": "departure_date",
+                  "value": "{{search_date}}"
+                },
                 {
                   "key": "adults",
                   "value": "1"
@@ -891,6 +1003,16 @@
           },
           "response": [],
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('search_date', tomorrow);"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -911,7 +1033,8 @@
                   "    const fare = (candidate.fares || []).find(fr => fr.seats_available > 0) || (candidate.fares || [])[0];",
                   "    pm.expect(fare, 'Chuyến bay phải có ít nhất 1 hạng vé').to.be.an('object');",
                   "    pm.collectionVariables.set('fare_class_id', String(fare.fare_class_id));",
-                  "    console.log('Selected flight_id:', fid, '| fare_class_id:', fare.fare_class_id);",
+                  "    pm.collectionVariables.set('fare_seat_class', String(fare.seat_class || 'ECONOMY'));",
+                  "    console.log('Selected flight_id:', fid, '| fare_class_id:', fare.fare_class_id, '| seat_class:', fare.seat_class);",
                   "});"
                 ]
               }
@@ -952,14 +1075,15 @@
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
-                  "pm.test('Có ghế AVAILABLE để chọn', () => {",
+                  "pm.test('Có ghế AVAILABLE đúng khoang để chọn', () => {",
                   "    pm.expect(body.code).to.eql(1000);",
+                  "    const expectedClass = pm.collectionVariables.get('fare_seat_class');",
                   "    const seats = (body.data && body.data.seats) ? body.data.seats : [];",
-                  "    const avail = seats.find(s => s.status === 'AVAILABLE');",
-                  "    pm.expect(avail, 'Phải có ít nhất 1 ghế AVAILABLE').to.be.an('object');",
+                  "    const avail = seats.find(s => s.status === 'AVAILABLE' && (!expectedClass || !s.seat_type || !s.seat_type.seat_class || s.seat_type.seat_class === expectedClass)) || seats.find(s => s.status === 'AVAILABLE');",
+                  "    pm.expect(avail, 'Phải có ít nhất 1 ghế AVAILABLE đúng khoang').to.be.an('object');",
                   "    pm.collectionVariables.set('flight_seat_id', String(avail.id));",
                   "    pm.collectionVariables.set('flight_seat_code', String(avail.seat_code));",
-                  "    console.log('Selected seat:', avail.seat_code, '(id=' + avail.id + ')');",
+                  "    console.log('Selected seat:', avail.seat_code, '(id=' + avail.id + ', seat_class=' + (avail.seat_type ? avail.seat_type.seat_class : '?') + ')');",
                   "});"
                 ]
               }
@@ -1103,7 +1227,7 @@
                 "bookings"
               ]
             },
-            "description": "Tạo booking nháp ở trạng thái `PENDING_PAYMENT`. Lưu ý: request dùng `{{flight_id}}` và `{{fare_class_id}}` đã lưu từ bước 01.",
+            "description": "Tạo/ghi đè bản nháp `DRAFT` ở bước hành khách với `payment_expires_at = null` (chưa giữ ghế, chưa chạy đồng hồ 15 phút). Lưu ý: request dùng `{{flight_id}}` và `{{fare_class_id}}` đã lưu từ bước 01.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"trip_type\": \"ONE_WAY\",\n  \"segments\": [\n    {\n      \"flight_id\": {{flight_id}},\n      \"fare_class_id\": {{fare_class_id}},\n      \"segment_order\": 1\n    }\n  ],\n  \"passengers\": [\n    {\n      \"full_name\": \"NGUYEN VAN TEST\",\n      \"gender\": \"MALE\",\n      \"birth_date\": \"1998-05-15\",\n      \"passenger_type\": \"ADULT\",\n      \"passport_number\": \"001098012345\",\n      \"phone\": \"0912345678\",\n      \"email\": \"khachhang.test@vinafly.vn\"\n    }\n  ]\n}",
@@ -1123,10 +1247,11 @@
                 "exec": [
                   "pm.test('Tạo booking thành công (201)', () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
-                  "pm.test('Trạng thái PENDING_PAYMENT & có order_code', () => {",
+                  "pm.test('Trạng thái DRAFT & có order_code', () => {",
                   "    pm.expect(body.code).to.eql(1000);",
-                  "    pm.expect(body.data.status).to.eql('PENDING_PAYMENT');",
+                  "    pm.expect(body.data.status).to.eql('DRAFT');",
                   "    pm.expect(body.data.order_code).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.data.payment_expires_at).to.eql(null);",
                   "});",
                   "pm.collectionVariables.set('booking_id', String(body.data.id));",
                   "pm.collectionVariables.set('order_code', String(body.data.order_code));",
@@ -1135,6 +1260,54 @@
                   "    pm.collectionVariables.set('passenger_id', String(body.data.passengers[0].id));",
                   "}",
                   "console.log('Created booking_id:', body.data.id, '| order_code:', body.data.order_code);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05b. Bắt đầu giữ chỗ & thanh toán — checkout 15 phút (POST /api/bookings/{{booking_id}}/checkout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_customer}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/checkout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "checkout"
+              ]
+            },
+            "description": "Xác nhận giữ chỗ: chuyển bản nháp `DRAFT` sang `PENDING_PAYMENT` và bắt đầu cửa sổ 15 phút cho đơn không chọn ghế cụ thể. Idempotent — gọi lại không đổi mốc hết hạn."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Checkout thành công (200)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Đã chuyển PENDING_PAYMENT và đặt payment_expires_at trong ~15 phút', () => {",
+                  "    pm.expect(body.code).to.eql(1000);",
+                  "    pm.expect(body.data.status).to.eql('PENDING_PAYMENT');",
+                  "    pm.expect(body.data.payment_expires_at).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.data.payment_expires_in_seconds).to.be.above(0);",
+                  "});"
                 ]
               }
             }
@@ -1518,7 +1691,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/public/bookings/lookup?booking_code={{booking_code}}&email=khachhang.test@vinafly.vn",
+              "raw": "{{base_url}}/api/public/bookings/lookup?booking_code={{booking_code}}&email=customer@flightbooking.local",
               "host": [
                 "{{base_url}}"
               ],
@@ -1535,7 +1708,7 @@
                 },
                 {
                   "key": "email",
-                  "value": "khachhang.test@vinafly.vn"
+                  "value": "customer@flightbooking.local"
                 }
               ]
             },
@@ -1938,9 +2111,9 @@
           ]
         },
         {
-          "name": "08. Đánh dấu đã đọc toàn bộ thông báo (POST /api/notifications/read-all)",
+          "name": "08. Đánh dấu đã đọc toàn bộ thông báo (PATCH /api/notifications/read-all)",
           "request": {
-            "method": "POST",
+            "method": "PATCH",
             "header": [
               {
                 "key": "Accept",
@@ -1999,14 +2172,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/admin/dashboard",
+              "raw": "{{base_url}}/api/admin/dashboard/operational",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "api",
                 "admin",
-                "dashboard"
+                "dashboard",
+                "operational"
               ]
             },
             "description": ""
@@ -2019,10 +2193,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const dashData = pm.response.json().data;",
                   "pm.test('Có flights_today & KHÔNG lộ revenue_total', () => {",
-                  "    pm.expect(data).to.have.property('flights_today');",
-                  "    pm.expect(data).to.not.have.property('revenue_total');",
+                  "    pm.expect(dashData).to.have.property('flights_today');",
+                  "    pm.expect(dashData).to.not.have.property('revenue_total');",
                   "});"
                 ]
               }
@@ -2206,7 +2380,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Khóa ghế thành công (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Trạng thái ghế là BLOCKED', () => pm.expect(pm.response.json().data.status).to.eql('BLOCKED'));"
+                  "const blockBody = pm.response.json();",
+                  "pm.test('code = 1000 & xác nhận đã khóa ghế', () => {",
+                  "    pm.expect(blockBody.code).to.eql(1000);",
+                  "    pm.expect(blockBody.message).to.include('khóa ghế');",
+                  "});"
                 ]
               }
             }
@@ -2249,7 +2427,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Mở khóa ghế thành công (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Trạng thái ghế trở lại AVAILABLE', () => pm.expect(pm.response.json().data.status).to.eql('AVAILABLE'));"
+                  "const unblockBody = pm.response.json();",
+                  "pm.test('code = 1000 & xác nhận đã mở khóa ghế', () => {",
+                  "    pm.expect(unblockBody.code).to.eql(1000);",
+                  "    pm.expect(unblockBody.message).to.include('mở khóa');",
+                  "});"
                 ]
               }
             }
@@ -2431,11 +2613,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const overviewData = pm.response.json().data;",
                   "pm.test('Có đủ chỉ số doanh thu & biểu đồ', () => {",
-                  "    pm.expect(data).to.have.property('revenue_total');",
-                  "    pm.expect(data).to.have.property('revenue_by_airline');",
-                  "    pm.expect(data).to.have.property('bookings_by_status');",
+                  "    pm.expect(overviewData).to.have.property('revenue_total');",
+                  "    pm.expect(overviewData).to.have.property('revenue_by_airline');",
+                  "    pm.expect(overviewData).to.have.property('bookings_by_status');",
                   "});"
                 ]
               }
@@ -2535,7 +2717,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Có danh sách users', () => pm.expect(pm.response.json().data.items).to.be.an('array').that.is.not.empty);"
+                  "pm.test('Có danh sách users', () => pm.expect(pm.response.json().data.items).to.be.an('array').that.is.not.empty);",
+                  "const staff = (pm.response.json().data.items || []).find(u => (u.roles || []).includes('STAFF'));",
+                  "if (staff) pm.collectionVariables.set('staff_user_id', String(staff.id));"
                 ]
               }
             }
@@ -4085,6 +4269,914 @@
           ]
         }
       ]
+    },
+    {
+      "name": "07 — Quản trị RBAC nâng cao (Multi-Role, CRUD Role, Khóa & Bulk PATCH)",
+      "description": "Bộ kiểm thử RBAC V32: tạo/sửa/xóa/khóa role (đơn lẻ & bulk), gán quyền cho role, khóa/mở khóa permission (đơn lẻ & bulk), khóa/mở khóa user (đơn lẻ & bulk), gán nhiều role hàng loạt và nhật ký phân quyền.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Chạy lẻ API 10–13: tự lấy staff_user_id và đảm bảo role RBAC_TEST_ROLE tồn tại.",
+              "const base = pm.collectionVariables.get('base_url');",
+              "const token = pm.collectionVariables.get('token_admin');",
+              "const name = pm.info.requestName || '';",
+              "if (!token) return;",
+              "const headers = { Authorization: 'Bearer ' + token, Accept: 'application/json' };",
+              "if (!pm.collectionVariables.get('staff_user_id')) {",
+              "  pm.sendRequest({ url: base + '/api/admin/users?role=STAFF&page=1&size=1', method: 'GET', header: headers }, (err, res) => {",
+              "    if (!err && res.code === 200) {",
+              "      const items = (res.json().data && res.json().data.items) || [];",
+              "      const staff = items.find(u => (u.roles || []).includes('STAFF'));",
+              "      if (staff) pm.collectionVariables.set('staff_user_id', String(staff.id));",
+              "    }",
+              "  });",
+              "}",
+              "if (!pm.collectionVariables.get('rbac_role_id')) {",
+              "  pm.sendRequest({ url: base + '/api/admin/roles', method: 'GET', header: headers }, (err, res) => {",
+              "    if (err || res.code !== 200) return;",
+              "    const existing = (res.json().data || []).find(r => r.name === 'RBAC_TEST_ROLE');",
+              "    if (existing) pm.collectionVariables.set('rbac_role_id', String(existing.id));",
+              "  });",
+              "}",
+              "if (name.startsWith('12.') || name.startsWith('13.')) {",
+              "  pm.sendRequest({ url: base + '/api/admin/roles', method: 'GET', header: headers }, (err, res) => {",
+              "    if (err || res.code !== 200) return;",
+              "    const roles = res.json().data || [];",
+              "    const existing = roles.find(r => r.name === 'RBAC_TEST_ROLE');",
+              "    if (existing) { pm.collectionVariables.set('rbac_role_id', String(existing.id)); return; }",
+              "    pm.sendRequest({ url: base + '/api/admin/roles', method: 'POST', header: Object.assign({}, headers, { 'Content-Type': 'application/json' }), body: { mode: 'raw', raw: JSON.stringify({ name: 'RBAC_TEST_ROLE', description: 'Vai trò tùy biến phục vụ kiểm thử RBAC', permission_ids: [] }) } }, (e2, r2) => {",
+              "      if (!e2 && r2.code === 201 && r2.json().data) pm.collectionVariables.set('rbac_role_id', String(r2.json().data.id));",
+              "    });",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "00. Chuẩn bị tài khoản STAFF (lưu staff_user_id)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users?role=STAFF&page=1&size=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "STAFF"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Chạy mục này khi test lẻ API 10–13: lưu staff_user_id của tài khoản STAFF đầu tiên."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const items = (body.data && body.data.items) || [];",
+                  "const staff = items.find(u => (u.roles || []).includes('STAFF'));",
+                  "pm.test('Tìm thấy tài khoản STAFF', () => pm.expect(staff).to.be.an('object'));",
+                  "if (staff) pm.collectionVariables.set('staff_user_id', String(staff.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01. Lấy danh sách Permission module FLIGHT (lưu rbac_perm_id)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/permissions?module=FLIGHT",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "permissions"
+              ],
+              "query": [
+                {
+                  "key": "module",
+                  "value": "FLIGHT"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json(); pm.test('code = 1000', () => pm.expect(res.code).to.eql(1000));",
+                  "const lockable = (res.data || []).find(p => !p.is_system);",
+                  "if (lockable) pm.collectionVariables.set('rbac_perm_id', String(lockable.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Tạo Role mới kèm quyền (POST /api/admin/roles)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "roles"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"RBAC_TEST_ROLE\",\n  \"description\": \"Vai trò tùy biến phục vụ kiểm thử RBAC (không phải nghiệp vụ thật)\",\n  \"permission_ids\": [{{rbac_perm_id}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201 (hoặc 409 nếu role test đã tồn tại từ lần chạy trước)', () => pm.expect([201, 409]).to.include(pm.response.code));",
+                  "const res = pm.response.json();",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('code = 1000', () => pm.expect(res.code).to.eql(1000));",
+                  "  if (res.data && res.data.id) pm.collectionVariables.set('rbac_role_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Xem chi tiết Role (GET /api/admin/roles/{id})",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/roles/{{rbac_role_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "roles",
+                "{{rbac_role_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Sửa thông tin Role (PUT /api/admin/roles/{id})",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/roles/{{rbac_role_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "roles",
+                "{{rbac_role_id}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"RBAC_TEST_ROLE\",\n  \"description\": \"Vai trò tùy biến phục vụ kiểm thử RBAC — đã cập nhật\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Đồng bộ quyền cho Role (PUT /api/admin/roles/{id}/permissions)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/roles/{{rbac_role_id}}/permissions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "roles",
+                "{{rbac_role_id}}",
+                "permissions"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permission_ids\": [{{rbac_perm_id}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Khóa Role đơn lẻ (PATCH /api/admin/roles/{id}/status)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/roles/{{rbac_role_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "roles",
+                "{{rbac_role_id}}",
+                "status"
+              ]
+            },
+            "description": "Khóa vai trò tùy biến (role hệ thống không khóa được). Mọi user đang giữ vai trò bị thu hồi phiên ở request kế tiếp: access token cũ trả 401 (1002) và refresh token đã bị xóa, FE tự đưa về /login. Nếu user không còn vai trò nào đang mở, lần đăng nhập sau bị chặn bằng 403 (1008 ACCOUNT_INACTIVE).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07. Mở khóa Role hàng loạt (PATCH /api/admin/roles/bulk/status)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/roles/bulk/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "roles",
+                "bulk",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [{{rbac_role_id}}],\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08. Khóa Permission đơn lẻ (PATCH /api/admin/permissions/{id}/status)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/permissions/{{rbac_perm_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "permissions",
+                "{{rbac_perm_id}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09. Mở khóa Permission hàng loạt (PATCH /api/admin/permissions/bulk/status)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/permissions/bulk/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "permissions",
+                "bulk",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [{{rbac_perm_id}}],\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Khóa User đơn lẻ (PATCH /api/admin/users/{id}/status)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/{{staff_user_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{staff_user_id}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Bulk PATCH mở khóa User (PATCH /api/admin/users/bulk/status)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/bulk/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "bulk",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [{{staff_user_id}}],\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Bulk PATCH gán nhiều Role cho User (PATCH /api/admin/users/bulk/roles)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/bulk/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "bulk",
+                "roles"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [{{staff_user_id}}],\n  \"roles\": [\"STAFF\", \"RBAC_TEST_ROLE\"],\n  \"mode\": \"ADD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13. Bulk PATCH gỡ Role tùy biến khỏi User (PATCH /api/admin/users/bulk/roles)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/bulk/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "bulk",
+                "roles"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [{{staff_user_id}}],\n  \"roles\": [\"RBAC_TEST_ROLE\"],\n  \"mode\": \"REMOVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14. Xem Nhật ký phân quyền (GET /api/admin/rbac-audit-logs)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/rbac-audit-logs?page=1&size=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "rbac-audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15. Xóa Role tùy biến (DELETE /api/admin/roles/{id})",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/roles/{{rbac_role_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "roles",
+                "{{rbac_role_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('code = 1000', () => pm.expect(pm.response.json().code).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -4270,6 +5362,21 @@
     },
     {
       "key": "admin_seat_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "staff_user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rbac_perm_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rbac_role_id",
       "value": "",
       "type": "string"
     }

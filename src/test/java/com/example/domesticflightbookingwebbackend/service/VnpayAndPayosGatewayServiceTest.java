@@ -9,6 +9,7 @@ import com.example.domesticflightbookingwebbackend.entity.Payment;
 import com.example.domesticflightbookingwebbackend.entity.PaymentStatus;
 import com.example.domesticflightbookingwebbackend.repository.PaymentRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.when;
  * và payOS ({@link PayosGatewayService}) — đối chiếu chuẩn chữ ký LaptopShop.
  */
 @ExtendWith(MockitoExtension.class)
+@DisplayName("VnpayAndPayosGatewayService — Ký URL thanh toán và xác thực IPN/Webhook VNPay & payOS")
 class VnpayAndPayosGatewayServiceTest {
 
     @Mock
@@ -69,7 +71,8 @@ class VnpayAndPayosGatewayServiceTest {
     }
 
     @Test
-    void vnpay_buildPaymentUrl_signsWithHmacSha512AndIncludesAmountX100() {
+    @DisplayName("VNPay buildPaymentUrl: ký HMAC-SHA512 và nhân số tiền lên 100 theo chuẩn VNPay")
+    void buildPaymentUrl_vnPayHopLe_kyHmacSha512VaNhanTienX100() {
         Payment payment = samplePayment(25L, "VF900123", new BigDecimal("1500000"));
 
         String url = vnpayGatewayService.buildPaymentUrl(payment, "127.0.0.1");
@@ -82,7 +85,8 @@ class VnpayAndPayosGatewayServiceTest {
     }
 
     @Test
-    void vnpay_handleIpn_verifiesSignatureAndConfirmsPayment() {
+    @DisplayName("VNPay handleIpn: xác thực chữ ký hợp lệ và gọi xác nhận thanh toán thành công")
+    void handleIpn_vnPayChuKyHopLe_xacThucVaXacNhanThanhToan() {
         Payment payment = samplePayment(25L, "VF900123", new BigDecimal("1500000"));
         when(paymentRepository.findWithBookingById(25L)).thenReturn(Optional.of(payment));
 
@@ -105,7 +109,8 @@ class VnpayAndPayosGatewayServiceTest {
     }
 
     @Test
-    void vnpay_handleIpn_rejectsTamperedSignature() {
+    @DisplayName("VNPay handleIpn: từ chối IPN bị giả mạo chữ ký (RspCode 97) và không gọi callback")
+    void handleIpn_vnPayChuKyGiaMao_tuChoiMa97VaKhongGoiCallback() {
         Map<String, String> params = Map.of(
                 "vnp_Amount", "150000000",
                 "vnp_ResponseCode", "00",
@@ -120,7 +125,8 @@ class VnpayAndPayosGatewayServiceTest {
     }
 
     @Test
-    void payos_handleWebhook_acknowledgesTestPayloadWithoutTouchingDb() {
+    @DisplayName("payOS handleWebhook: xác nhận payload thử nghiệm của cổng mà không chạm DB")
+    void handleWebhook_payosPayloadThuNghiem_traAckKhongChamDb() {
         Map<String, Object> testPayload = Map.of(
                 "code", "00",
                 "desc", "Giao dich thu nghiem",
@@ -135,7 +141,8 @@ class VnpayAndPayosGatewayServiceTest {
     }
 
     @Test
-    void payos_handleWebhook_verifiesHmacSha256AndConfirmsBooking() {
+    @DisplayName("payOS handleWebhook: xác thực chữ ký HMAC-SHA256 và xác nhận đặt chỗ thành công")
+    void handleWebhook_payosChuKyHopLe_xacThucHmacVaXacNhanBooking() {
         Payment payment = samplePayment(42L, "VF778899", new BigDecimal("2150000"));
         when(paymentRepository.findWithBookingById(42L)).thenReturn(Optional.of(payment));
 
@@ -164,7 +171,8 @@ class VnpayAndPayosGatewayServiceTest {
     }
 
     @Test
-    void payos_handleWebhook_rejectsInvalidSignatureBeforeDbLookup() {
+    @DisplayName("payOS handleWebhook: từ chối chữ ký không hợp lệ ngay lập tức trước khi truy vấn DB")
+    void handleWebhook_payosChuKyKhongHopLe_tuChoiTruocKhiTraDb() {
         Map<String, Object> data = Map.of(
                 "orderCode", 42L,
                 "amount", 2150000L,

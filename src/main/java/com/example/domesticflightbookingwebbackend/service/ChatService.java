@@ -283,7 +283,7 @@ public class ChatService {
 
         broadcastConversationEvent(conversationId, ChatEventMessage.messageNew(convResp, msgResp));
         broadcastQueueEvent(ChatEventMessage.conversationEvent(
-                "CONVERSATION_ASSIGNED", convResp, staff.getId(), staff.getFullName(), staff.getRole().getName()));
+                "CONVERSATION_ASSIGNED", convResp, staff.getId(), staff.getFullName(), staff.getPrimaryRoleName()));
 
         return convResp;
     }
@@ -318,7 +318,7 @@ public class ChatService {
 
         broadcastConversationEvent(conversationId, ChatEventMessage.messageNew(convResp, msgResp));
         broadcastQueueEvent(ChatEventMessage.conversationEvent(
-                "CONVERSATION_RELEASED", convResp, actor.getId(), actor.getFullName(), actor.getRole().getName()));
+                "CONVERSATION_RELEASED", convResp, actor.getId(), actor.getFullName(), actor.getPrimaryRoleName()));
 
         return convResp;
     }
@@ -354,7 +354,7 @@ public class ChatService {
 
         broadcastConversationEvent(conversationId, ChatEventMessage.messageNew(convResp, msgResp));
         broadcastQueueEvent(ChatEventMessage.conversationEvent(
-                "CONVERSATION_CLOSED", convResp, actor.getId(), actor.getFullName(), actor.getRole().getName()));
+                "CONVERSATION_CLOSED", convResp, actor.getId(), actor.getFullName(), actor.getPrimaryRoleName()));
 
         return convResp;
     }
@@ -378,7 +378,7 @@ public class ChatService {
             throw new AppException(ErrorCode.BUSINESS_RULE_VIOLATION, "Hội thoại đã đóng, vui lòng tạo phiên hỗ trợ mới");
         }
 
-        String roleName = sender.getRole() != null ? sender.getRole().getName() : "CUSTOMER";
+        String roleName = sender.getPrimaryRoleName() != null ? sender.getPrimaryRoleName() : "CUSTOMER";
         boolean isAdmin = "ADMIN".equals(roleName);
 
         if (asCustomer) {
@@ -495,7 +495,7 @@ public class ChatService {
         ensureCanViewConversation(conversation, senderId, isSupport);
 
         String roleName = isSupport
-                ? (sender.getRole() != null ? sender.getRole().getName() : ChatSenderRole.STAFF.name())
+                ? (sender.getPrimaryRoleName() != null ? sender.getPrimaryRoleName() : ChatSenderRole.STAFF.name())
                 : ChatSenderRole.CUSTOMER.name();
         boolean typing = Boolean.TRUE.equals(request.isTyping());
         broadcastConversationEvent(
@@ -526,7 +526,7 @@ public class ChatService {
         conversation = conversationRepository.save(conversation);
 
         String roleName = isSupport
-                ? (reader.getRole() != null ? reader.getRole().getName() : ChatSenderRole.STAFF.name())
+                ? (reader.getPrimaryRoleName() != null ? reader.getPrimaryRoleName() : ChatSenderRole.STAFF.name())
                 : ChatSenderRole.CUSTOMER.name();
         ChatConversationResponse convResp = chatMapper.toConversationResponse(conversation);
 
@@ -589,7 +589,7 @@ public class ChatService {
 
         broadcastConversationEvent(conversationId, ChatEventMessage.messageNew(convResp, msgResp));
         broadcastQueueEvent(ChatEventMessage.conversationEvent(
-                "CONVERSATION_ASSIGNED", convResp, admin.getId(), admin.getFullName(), admin.getRole().getName()));
+                "CONVERSATION_ASSIGNED", convResp, admin.getId(), admin.getFullName(), admin.getPrimaryRoleName()));
 
         return convResp;
     }
@@ -616,7 +616,7 @@ public class ChatService {
                 .map(u -> {
                     boolean isOnline = onlineIds.contains(u.getId());
                     long openCount = openCounts.getOrDefault(u.getId(), 0L);
-                    String role = u.getRole() != null ? u.getRole().getName() : "STAFF";
+                    String role = u.getPrimaryRoleName() != null ? u.getPrimaryRoleName() : "STAFF";
                     return new ChatAgentResponse(
                             u.getId(),
                             u.getFullName(),
@@ -713,8 +713,7 @@ public class ChatService {
 
     protected User loadActiveSupportUser(Long userId) {
         User user = loadActiveUser(userId);
-        String role = user.getRole() != null ? user.getRole().getName() : "";
-        if (!"STAFF".equals(role) && !"ADMIN".equals(role)) {
+        if (!user.hasRole("STAFF") && !user.hasRole("ADMIN")) {
             throw new AppException(ErrorCode.ACCESS_DENIED, "Tài khoản không thuộc nhóm nhân viên hỗ trợ");
         }
         return user;

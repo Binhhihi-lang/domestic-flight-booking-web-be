@@ -2,6 +2,7 @@ package com.example.domesticflightbookingwebbackend.service;
 
 import com.example.domesticflightbookingwebbackend.dto.response.common.ImageUploadResponse;
 import com.example.domesticflightbookingwebbackend.exception.AppException;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
@@ -17,12 +18,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("ImageUploadService — Upload ảnh lên Cloudinary hoặc lưu cục bộ và kiểm tra định dạng")
 class ImageUploadServiceTest {
 
     @TempDir
     Path tempDir;
 
     @Test
+    @DisplayName("uploadAdminImage: chưa cấu hình Cloudinary sẽ lưu ảnh cục bộ và trả URL hợp lệ")
     void uploadAdminImage_chuaCauHinhCloudinary_luuCucBoVaTraUrlHopLe() throws Exception {
         CloudinaryService cloudinaryService = mock(CloudinaryService.class);
         when(cloudinaryService.isConfigured()).thenReturn(false);
@@ -47,7 +50,8 @@ class ImageUploadServiceTest {
     }
 
     @Test
-    void uploadAdminImage_daCauHinhCloudinary_uyQuyenCloudinary() {
+    @DisplayName("uploadAdminImage: đã cấu hình Cloudinary sẽ ủy quyền upload lên Cloudinary")
+    void uploadAdminImage_daCauHinhCloudinary_uyQuyenUploadCloudinary() {
         CloudinaryService cloudinaryService = mock(CloudinaryService.class);
         when(cloudinaryService.isConfigured()).thenReturn(true);
         when(cloudinaryService.uploadImage(any(), eq("flight-booking/admin")))
@@ -65,7 +69,8 @@ class ImageUploadServiceTest {
     }
 
     @Test
-    void uploadAdminImage_saiDinhDangHoacQua5MB_nemValidationError() {
+    @DisplayName("uploadAdminImage: từ chối file rỗng, sai định dạng MIME hoặc vượt quá 5MB")
+    void uploadAdminImage_fileRongSaiDinhDangHoacQua5MB_nemValidationError() {
         CloudinaryService cloudinaryService = mock(CloudinaryService.class);
         ImageUploadService service = new ImageUploadService(
                 cloudinaryService, tempDir.toString(), "http://localhost:8080");
@@ -88,7 +93,8 @@ class ImageUploadServiceTest {
     }
 
     @Test
-    void uploadAdminImage_chapNhanDu5DinhDangAnh() {
+    @DisplayName("uploadAdminImage: chấp nhận đủ 5 định dạng ảnh JPEG, PNG, WebP, GIF và SVG")
+    void uploadAdminImage_namDinhDangAnhHopLe_uploadThanhCong() {
         CloudinaryService cloudinaryService = mock(CloudinaryService.class);
         when(cloudinaryService.isConfigured()).thenReturn(false);
         ImageUploadService service = new ImageUploadService(

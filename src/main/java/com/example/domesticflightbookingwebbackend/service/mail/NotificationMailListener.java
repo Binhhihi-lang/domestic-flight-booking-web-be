@@ -80,8 +80,8 @@ public class NotificationMailListener {
                 || !Boolean.TRUE.equals(user.getIsActive())) {
             return;
         }
-        String role = user.getRole() == null ? "" : user.getRole().getName();
-        if (!"CUSTOMER".equalsIgnoreCase(role)) {
+        String role = user.getPrimaryRoleName() == null ? "" : user.getPrimaryRoleName();
+        if (!user.hasRole("CUSTOMER")) {
             log.debug("Bỏ gửi email {} cho userId={} vì vai trò {}",
                     event.type(), user.getId(), role);
             return;

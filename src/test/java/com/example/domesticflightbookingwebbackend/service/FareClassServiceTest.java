@@ -13,6 +13,7 @@ import com.example.domesticflightbookingwebbackend.repository.AirlineRepository;
 import com.example.domesticflightbookingwebbackend.repository.FareClassRepository;
 import com.example.domesticflightbookingwebbackend.repository.FlightFareRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("FareClassService — Quản lý danh mục hạng vé theo hãng hàng không")
 class FareClassServiceTest {
 
     private FareClassRepository fareClassRepository;
@@ -41,7 +43,8 @@ class FareClassServiceTest {
     }
 
     @Test
-    void create_tuDongGanTienToHang() {
+    @DisplayName("create: tự động gắn tiền tố mã hãng (ví dụ VN_) khi tạo hạng vé mới")
+    void create_chuaCoTienToHang_tuDongGanTienToInHoa() {
         Airline vn = airline(1L, "VN", "Vietnam Airlines");
         when(airlineRepository.findById(1L)).thenReturn(Optional.of(vn));
         when(fareClassRepository.existsByFareClassCodeAndIsDeletedFalse("VN_ECON_SAVER")).thenReturn(false);
@@ -60,7 +63,8 @@ class FareClassServiceTest {
     }
 
     @Test
-    void create_daCoTienTo_khongNhanDoi() {
+    @DisplayName("create: không nhân đôi tiền tố hãng nếu mã hạng vé đã bắt đầu bằng mã hãng")
+    void create_daCoTienToHang_khongNhanDoiTienTo() {
         Airline vj = airline(2L, "VJ", "VietJet Air");
         when(airlineRepository.findById(2L)).thenReturn(Optional.of(vj));
         when(fareClassRepository.existsByFareClassCodeAndIsDeletedFalse("VJ_BIZ_FLEX")).thenReturn(false);
@@ -73,7 +77,8 @@ class FareClassServiceTest {
     }
 
     @Test
-    void create_trungMa_nem1005() {
+    @DisplayName("create: ném DuplicateResourceException (1005) khi trùng mã hạng vé")
+    void create_trungMaHangVe_nem1005() {
         when(airlineRepository.findById(1L)).thenReturn(Optional.of(airline(1L, "VN", "Vietnam Airlines")));
         when(fareClassRepository.existsByFareClassCodeAndIsDeletedFalse("VN_ECON_SAVER")).thenReturn(true);
 
@@ -83,7 +88,8 @@ class FareClassServiceTest {
     }
 
     @Test
-    void create_hangKhongTonTai_nem1004() {
+    @DisplayName("create: ném ResourceNotFoundException (1004) khi hãng bay không tồn tại")
+    void create_hangBayKhongTonTai_nem1004() {
         when(airlineRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.create(new FareClassRequest(
@@ -92,7 +98,8 @@ class FareClassServiceTest {
     }
 
     @Test
-    void update_khongDoiMaVaHang() {
+    @DisplayName("update: cập nhật tên và phân hạng ghế nhưng giữ nguyên hãng và mã hạng vé")
+    void update_duLieuMoi_giuNguyenMaVaHangBay() {
         Airline vn = airline(1L, "VN", "Vietnam Airlines");
         FareClass existing = new FareClass();
         existing.setId(5L);
@@ -115,6 +122,7 @@ class FareClassServiceTest {
     }
 
     @Test
+    @DisplayName("delete: chặn xóa hạng vé đang được gán giá chuyến bay (1006)")
     void delete_dangCoGiaChuyenBay_nem1006() {
         FareClass existing = new FareClass();
         existing.setId(5L);
@@ -126,7 +134,8 @@ class FareClassServiceTest {
     }
 
     @Test
-    void delete_chuaDung_xoaMemThanhCong() {
+    @DisplayName("delete: xóa mềm hạng vé thành công khi chưa có chuyến bay sử dụng")
+    void delete_chuaSuDung_xoaMemThanhCong() {
         FareClass existing = new FareClass();
         existing.setId(5L);
         when(fareClassRepository.findById(5L)).thenReturn(Optional.of(existing));

@@ -59,7 +59,7 @@ class WebSocketAuthChannelInterceptorTest {
 
     @Test
     @DisplayName("CONNECT hợp lệ: giải mã JWT, gắn Principal và đánh dấu nhân viên online")
-    void connect_validBearerToken_setsPrincipalAndMarksStaffOnline() {
+    void preSend_connectBearerHopLe_ganPrincipalVaDanhDauStaffOnline() {
         Jwt jwt = new Jwt(
                 "valid-token",
                 Instant.now(),
@@ -89,7 +89,7 @@ class WebSocketAuthChannelInterceptorTest {
 
     @Test
     @DisplayName("CONNECT thiếu Authorization Bearer token phải ném AccessDeniedException")
-    void connect_missingAuthorizationHeader_throwsAccessDenied() {
+    void preSend_connectThieuHeaderAuthorization_nemAccessDenied() {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
         accessor.setSessionId("sess-2");
         accessor.setLeaveMutable(true);
@@ -102,7 +102,7 @@ class WebSocketAuthChannelInterceptorTest {
 
     @Test
     @DisplayName("SUBSCRIBE hàng chờ /topic/chat/queue không có quyền CHAT_SUPPORT_READ phải bị chặn")
-    void subscribe_queueTopicWithoutSupportAuthority_throwsAccessDenied() {
+    void preSend_subscribeHangChoKhongCoQuyenSupport_nemAccessDenied() {
         UsernamePasswordAuthenticationToken customerAuth = new UsernamePasswordAuthenticationToken(
                 "100", null, List.of(new SimpleGrantedAuthority("CHAT_SELF")));
 
@@ -118,7 +118,7 @@ class WebSocketAuthChannelInterceptorTest {
 
     @Test
     @DisplayName("SUBSCRIBE hội thoại của khách khác phải bị chặn chống IDOR")
-    void subscribe_otherCustomersConversation_throwsAccessDenied() {
+    void preSend_subscribeHoiThoaiKhachKhac_nemAccessDeniedChongIdor() {
         UsernamePasswordAuthenticationToken customer2Auth = new UsernamePasswordAuthenticationToken(
                 "101", null, List.of(new SimpleGrantedAuthority("CHAT_SELF")));
 
@@ -141,7 +141,7 @@ class WebSocketAuthChannelInterceptorTest {
 
     @Test
     @DisplayName("SUBSCRIBE hội thoại của chính mình được cho phép")
-    void subscribe_ownConversation_allowsCustomer() {
+    void preSend_subscribeHoiThoaiCuaChinhMinh_choPhepCustomer() {
         UsernamePasswordAuthenticationToken customerAuth = new UsernamePasswordAuthenticationToken(
                 "100", null, List.of(new SimpleGrantedAuthority("CHAT_SELF")));
 
@@ -164,7 +164,7 @@ class WebSocketAuthChannelInterceptorTest {
 
     @Test
     @DisplayName("SUBSCRIBE hội thoại bất kỳ với quyền CHAT_SUPPORT_READ được cho phép trực tiếp")
-    void subscribe_anyConversationWithSupportAuthority_allowsStaff() {
+    void preSend_subscribeHoiThoaiCoQuyenSupport_choPhepStaff() {
         UsernamePasswordAuthenticationToken staffAuth = new UsernamePasswordAuthenticationToken(
                 "200", null, List.of(new SimpleGrantedAuthority("CHAT_SUPPORT_READ")));
 

@@ -7,6 +7,7 @@ import com.example.domesticflightbookingwebbackend.repository.NewsCategoryMappin
 import com.example.domesticflightbookingwebbackend.repository.NewsCategoryRepository;
 import com.example.domesticflightbookingwebbackend.repository.NewsItemRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -21,6 +22,7 @@ import static org.mockito.Mockito.when;
  * Test chặn đọc bài DRAFT ở vùng khách (lỗ hổng 4.9-A API v0.4).
  * Vùng admin đọc mọi trạng thái qua {@code getById} của base.
  */
+@DisplayName("NewsService — Phân tách quyền đọc bài DRAFT/UNPUBLISHED/PUBLISHED giữa khách và Admin")
 class NewsServiceTest {
 
     private NewsItemRepository repository;
@@ -47,7 +49,8 @@ class NewsServiceTest {
     }
 
     @Test
-    void khachDocBaiDraft_nem1004() {
+    @DisplayName("getPublicById: khách đọc bài ở trạng thái DRAFT bị trả 404 (1004)")
+    void getPublicById_baiVietDraft_nem1004() {
         givenNews(NewsStatus.DRAFT);
 
         assertThatThrownBy(() -> service.getPublicById(5L))
@@ -55,7 +58,8 @@ class NewsServiceTest {
     }
 
     @Test
-    void khachDocBaiUnpublished_nem1004() {
+    @DisplayName("getPublicById: khách đọc bài ở trạng thái UNPUBLISHED bị trả 404 (1004)")
+    void getPublicById_baiVietUnpublished_nem1004() {
         givenNews(NewsStatus.UNPUBLISHED);
 
         assertThatThrownBy(() -> service.getPublicById(5L))
@@ -63,14 +67,16 @@ class NewsServiceTest {
     }
 
     @Test
-    void khachDocBaiPublished_traBinhThuong() {
+    @DisplayName("getPublicById: khách đọc bài đã PUBLISHED trả về nội dung bình thường")
+    void getPublicById_baiVietPublished_traVeBinhThuong() {
         givenNews(NewsStatus.PUBLISHED);
 
         assertThat(service.getPublicById(5L).title()).isEqualTo("Bài viết");
     }
 
     @Test
-    void adminDocBaiDraft_traBinhThuong() {
+    @DisplayName("getById: Admin đọc được bài viết đang ở trạng thái DRAFT")
+    void getById_baiVietDraft_adminDocBinhThuong() {
         givenNews(NewsStatus.DRAFT);
 
         assertThat(service.getById(5L).status()).isEqualTo("DRAFT");

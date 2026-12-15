@@ -86,7 +86,7 @@ public class AuthService {
         user.setAuthProvider("LOCAL");
         user.setFullName(request.fullName().trim());
         user.setPhone(request.phone());
-        user.setRole(customerRole);
+        user.getRoles().add(customerRole);
         user.setIsActive(true);
         user.setIsDeleted(false);
         userRepository.save(user);
@@ -135,7 +135,7 @@ public class AuthService {
             user.setAuthProvider("GOOGLE");
             user.setFullName(info.fullName());
             user.setAvatarUrl(info.avatarUrl());
-            user.setRole(customerRole);
+            user.getRoles().add(customerRole);
             user.setIsActive(true);
             user.setIsDeleted(false);
             userRepository.save(user);
@@ -163,6 +163,7 @@ public class AuthService {
     }
 
     private LoginResponse issueSession(User user) {
+        assertHasActiveRole(user);
         String accessToken = jwtService.generateAccessToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
         saveRefreshToken(user.getId(), refreshToken);
@@ -249,6 +250,7 @@ public class AuthService {
                 || !Boolean.TRUE.equals(user.getIsActive())) {
             throw new AppException(ErrorCode.ACCOUNT_INACTIVE);
         }
+        assertHasActiveRole(user);
 
         refreshTokenRepository.deleteById(jwtId);
 
@@ -374,6 +376,21 @@ public class AuthService {
     }
 
     // ================== Helpers ==================
+
+    /**
+     * Chặn cấp phiên khi MỌI vai trò của user đều bị khóa: nếu vẫn cấp token,
+     * request kế tiếp sẽ không còn authority nào và bị 401 ngay. Chỉ cần một vai
+     * trò đang hoạt động là đủ (quyền hiệu lực = hợp quyền của các vai trò đang mở).
+     */
+    private void assertHasActiveRole(User user) {
+        boolean hasActiveRole = user.getRoles() != null && user.getRoles().stream()
+                .anyMatch(role -> !Boolean.FALSE.equals(role.getIsActive()));
+        if (!hasActiveRole) {
+            log.warn("Chặn cấp phiên cho user id={} vì mọi vai trò đều đã bị khóa", user.getId());
+            throw new AppException(ErrorCode.ACCOUNT_INACTIVE,
+                    "Tài khoản không còn vai trò đang hoạt động. Vui lòng liên hệ quản trị viên.");
+        }
+    }
 
     private void saveRefreshToken(Long userId, String refreshToken) {
         try {

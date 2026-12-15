@@ -37,7 +37,7 @@ public class UserMapper {
                 user.getPhone(),
                 user.getAvatarUrl(),
                 toStatus(user),
-                toRoleNames(user),
+                toActiveRoleNames(user),
                 permissions
         );
     }
@@ -47,18 +47,33 @@ public class UserMapper {
     }
 
     private List<String> toRoleNames(User user) {
-        Role role = user.getRole();
-        return role == null ? List.of() : List.of(role.getName());
+        return user.getRoleNames();
     }
 
-    /** Danh sách permission_key của role — dùng cho response login. */
-    public List<String> extractPermissionKeys(User user) {
-        Role role = user.getRole();
-        if (role == null || role.getPermissions() == null) {
+    /** Role đang bị khóa không có hiệu lực nên không trả về phiên đăng nhập. */
+    private List<String> toActiveRoleNames(User user) {
+        if (user.getRoles() == null) {
             return List.of();
         }
-        return role.getPermissions().stream()
+        return user.getRoles().stream()
+                .filter(role -> !Boolean.FALSE.equals(role.getIsActive()))
+                .map(Role::getName)
+                .sorted()
+                .toList();
+    }
+
+    /** Danh sách permission_key đang hiệu lực (hợp các role đang mở, bỏ quyền đang khóa) — dùng cho response login. */
+    public List<String> extractPermissionKeys(User user) {
+        if (user.getRoles() == null) {
+            return List.of();
+        }
+        return user.getRoles().stream()
+                .filter(role -> Boolean.TRUE.equals(role.getIsActive()))
+                .filter(role -> role.getPermissions() != null)
+                .flatMap(role -> role.getPermissions().stream())
+                .filter(p -> Boolean.TRUE.equals(p.getIsActive()))
                 .map(Permission::getPermissionKey)
+                .distinct()
                 .sorted()
                 .toList();
     }

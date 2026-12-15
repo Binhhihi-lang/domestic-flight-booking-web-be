@@ -64,9 +64,11 @@ Thay vì nhồi toàn bộ danh sách hơn 60 mã Permission vào trong chuỗi 
 
 #### 2.2.3 Mẫu Thiết kế Khóa 3 Lớp Chống Tranh chấp Giữ ghế (`SeatHoldService` & `SeatInventoryService`)
 Bài toán giữ ghế máy bay dưới tải đồng thời cao được giải quyết bằng kiến trúc phòng vệ 3 lớp tuần tự:
-- **Lớp 1 (Application Distributed Lock):** Sử dụng `StringRedisTemplate.opsForValue().setIfAbsent("lock:flight_seat:" + flightSeatId, token, ttl)` để tuần tự hóa các yêu cầu chọn cùng một mã ghế từ nhiều luồng/máy chủ khác nhau.
-- **Lớp 2 (Conditional Atomic SQL Update & Optimistic Locking):** Thực thi câu lệnh cập nhật nguyên tử tại tầng Repository: chỉ chuyển trạng thái ghế từ `AVAILABLE` sang `HOLD` và tăng cột `version` khi `id = :seatId AND status = 'AVAILABLE'`. Nếu số dòng cập nhật trả về bằng `0`, giao dịch bị hủy bỏ ngay.
-- **Lớp 3 (Database Partial Unique Index):** Cơ sở dữ liệu PostgreSQL duy trì chỉ mục duy nhất có điều kiện `CREATE UNIQUE INDEX uq_seat_holds_active_seat ON seat_holds(flight_seat_id) WHERE status IN ('HOLD', 'CONFIRMED')`, đảm bảo không bao giờ tồn tại hai lượt giữ ghế đang hiệu lực trên cùng một ghế vật lý trong mọi tình huống.
+- **Lớp 1 (Khóa phân tán trên RAM Redis):** Sử dụng `StringRedisTemplate.opsForValue().setIfAbsent("lock:seat:" + flightSeatId, token, Duration.ofSeconds(5))` (*"chốt cửa tạm 5 giây trên RAM để chặn ngay các luồng bấm cùng một ghế; giải phóng bằng Lua Script kiểm tra đúng token trong khối `finally`"*).
+- **Lớp 2 (Cập nhật 1 bước có điều kiện trên DB & Khóa lạc quan `@Version`):** Thực thi 1 lệnh `UPDATE flight_seats SET status = 'HOLD', version = version + 1 WHERE id = :flightSeatId AND status = 'AVAILABLE'` trong `@Transactional`:
+  - *"PostgreSQL tự khóa riêng dòng ghế đó khi `UPDATE`, bắt các yêu cầu cùng lúc phải xếp hàng lần lượt — người đầu tiên thấy `AVAILABLE` nên đổi sang `HOLD` (`rowsAffected = 1`), người đến sau kiểm tra lại thấy đã hết trống (`rowsAffected = 0`) nên bị chặn ngay."*
+  - *"Cột `version = version + 1` (`@Version`) hoạt động như số phiên bản: đánh dấu dòng ghế vừa thay đổi để các thao tác lưu (`save`) khác đang cầm bản dữ liệu cũ không thể ghi đè nhầm."*
+- **Lớp 3 (Lưới bảo hiểm cuối — Partial Unique Index trên PostgreSQL):** Cơ sở dữ liệu duy trì chỉ mục duy nhất có điều kiện `CREATE UNIQUE INDEX uq_seat_holds_active_per_seat ON seat_holds(flight_seat_id) WHERE status IN ('HOLD', 'CONFIRMED')` (*"luật cứng ở tầng lưu trữ cấm tuyệt đối tồn tại 2 bản ghi cùng giữ 1 ghế trong mọi tình huống"*).
 
 #### 2.2.4 Kiến trúc Hỗ trợ Trực tuyến Thời gian thực (Hybrid REST + WebSocket STOMP + Nginx Proxy)
 Hệ thống Chat Hỗ trợ Khách hàng kết hợp **REST API (`/api/chat/**`)** cho các thao tác truy vấn lịch sử phân trang/đồng bộ sau reconnect (`after_id`), tạo hội thoại, tiếp nhận (`assign`), trả hàng chờ (`release`), chuyển tiếp (`reassign`), đóng (`close`), upload ảnh Cloudinary và **Native WebSocket STOMP (`/ws`)** cho truyền thông 2 chiều độ trễ thấp:

@@ -39,6 +39,7 @@ import com.example.domesticflightbookingwebbackend.repository.SeatHoldRepository
 import com.example.domesticflightbookingwebbackend.repository.UserRepository;
 import com.example.domesticflightbookingwebbackend.repository.UserVoucherRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -54,6 +55,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@DisplayName("BookingService — Đặt chỗ, kiểm tra độ tuổi, snapshot giá và hủy vé")
 class BookingServiceTest {
 
     private BookingRepository bookingRepository;
@@ -110,7 +112,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void create_motChieuHopLe_taoPendingPaymentKemHanGiuCho() {
+    @DisplayName("create: đặt vé một chiều hợp lệ tạo bản nháp DRAFT, chưa chạy đồng hồ thanh toán")
+    void create_motChieuHopLe_taoDraftChuaCoHanThanhToan() {
         User user = user(1L);
         Flight flight = openFlight(55L, "VN165");
         FareClass fc = fareClass(2L, flight.getAirline());
@@ -170,16 +173,145 @@ class BookingServiceTest {
         BookingDetailResponse res = service.create(1L, req);
 
         assertThat(res.id()).isEqualTo(1049L);
-        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(res.status()).isEqualTo("DRAFT");
         assertThat(res.bookingCode()).hasSize(6);
         assertThat(res.totalAmount()).isEqualByComparingTo("1290000.00");
-        assertThat(res.paymentExpiresAt()).isAfter(LocalDateTime.now().plusMinutes(14));
-        assertThat(res.paymentExpiresAt()).isBefore(LocalDateTime.now().plusMinutes(16));
+        assertThat(res.paymentExpiresAt()).isNull();
+        assertThat(res.paymentExpiresInSeconds()).isNull();
         assertThat(res.agencyContact().hotline()).isEqualTo("1900 1234");
     }
 
     @Test
-    void create_soEmBeVuotQuaSoNguoiLon_nem1006() {
+    @DisplayName("create: khách đã có bản nháp DRAFT thì ghi đè, không sinh thêm đơn")
+    void create_daCoBanNhap_ghiDeKhongTaoThemDon() {
+        User user = user(1L);
+        Flight flight = openFlight(55L, "VN165");
+        FareClass fc = fareClass(2L, flight.getAirline());
+        FareRule rule = fareRule(10L, fc);
+
+        Booking draft = new Booking();
+        draft.setId(1049L);
+        draft.setBookingCode("DRAFT1");
+        draft.setOrderCode("DH170000001049");
+        draft.setUser(user);
+        draft.setStatus(BookingStatus.DRAFT);
+        draft.setTripType(TripType.ONE_WAY);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(bookingRepository.findByUserIdAndStatusOrderByUpdatedAtDesc(1L, BookingStatus.DRAFT))
+                .thenReturn(List.of(draft));
+        when(seatHoldRepository.findByBookingIdOrderByIdAsc(1049L)).thenReturn(List.of());
+        when(passengerRepository.findByBookingIdOrderByIdAsc(1049L)).thenReturn(List.of());
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(1049L)).thenReturn(List.of());
+        when(bookingBaggageRepository.findByBookingIdOrderByIdAsc(1049L)).thenReturn(List.of());
+        when(userVoucherRepository.findByBookingId(1049L)).thenReturn(Optional.empty());
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(passengerRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
+        when(fareClassRepository.findById(2L)).thenReturn(Optional.of(fc));
+        when(fareRuleRepository.findActiveRulesByFareClassId(any(), any())).thenReturn(List.of(rule));
+        when(pricingService.priceSegmentWithBestPromotion(any(), any(), any(), any()))
+                .thenReturn(new PricingService.SegmentPricingResult(
+                        new BigDecimal("1290000.00"),
+                        new BigDecimal("1290000.00"),
+                        null,
+                        BigDecimal.ZERO));
+        when(pricingService.computeTotal(any())).thenReturn(new BigDecimal("1290000.00"));
+        when(bookingSegmentRepository.save(any(BookingSegment.class))).thenAnswer(inv -> {
+            BookingSegment s = inv.getArgument(0);
+            s.setId(500L);
+            return s;
+        });
+
+        BookingRequest req = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(new BookingRequest.PassengerItem(
+                        "Nguyễn Văn An", "MALE", LocalDate.of(1990, 3, 12),
+                        "ADULT", "079190001234", "0901234567", "an.nguyen@example.com")),
+                null);
+
+        BookingDetailResponse res = service.create(1L, req);
+
+        assertThat(res.id()).isEqualTo(1049L);
+        assertThat(res.status()).isEqualTo("DRAFT");
+        // Không sinh mã đơn mới -> chứng minh dùng lại dòng bản nháp cũ.
+        verify(bookingRepository, org.mockito.Mockito.never()).existsByBookingCode(any());
+    }
+
+    @Test
+    @DisplayName("create: tự động chuyển đơn chờ thanh toán quá hạn 15 phút sang EXPIRED và cho phép đặt đơn mới")
+    void create_donChoThanhToanCuDaQuaHan15Phut_chuyenExpiredVaTaoDonMoi() {
+        User u = user(1L);
+        Booking overdue = new Booking();
+        overdue.setId(900L);
+        overdue.setBookingCode("OLD999");
+        overdue.setOrderCode("DH1700000000999");
+        overdue.setStatus(BookingStatus.PENDING_PAYMENT);
+        overdue.setPaymentExpiresAt(LocalDateTime.now().minusMinutes(2));
+
+        Flight flight = openFlight(55L, "VN165");
+        FareClass fc = fareClass(2L, flight.getAirline());
+        FareRule rule = fareRule(10L, fc);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(u));
+        when(bookingRepository.findByUserIdAndStatus(1L, BookingStatus.PENDING_PAYMENT))
+                .thenReturn(List.of(overdue));
+        when(bookingRepository.existsByBookingCode(any())).thenReturn(false);
+        when(flightRepository.findWithDetailsById(55L)).thenReturn(Optional.of(flight));
+        when(fareClassRepository.findById(2L)).thenReturn(Optional.of(fc));
+        when(fareRuleRepository.findActiveRulesByFareClassId(any(), any())).thenReturn(List.of(rule));
+        when(pricingService.priceSegmentWithBestPromotion(any(), any(), any(), any()))
+                .thenReturn(new PricingService.SegmentPricingResult(
+                        new BigDecimal("1490000.00"), new BigDecimal("1290000.00"), null, new BigDecimal("200000.00")));
+        when(pricingService.computeTotal(any())).thenReturn(new BigDecimal("1290000.00"));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> {
+            Booking b = inv.getArgument(0);
+            if (b.getId() == null) b.setId(1050L);
+            return b;
+        });
+        when(bookingSegmentRepository.save(any(BookingSegment.class))).thenAnswer(inv -> {
+            BookingSegment s = inv.getArgument(0);
+            s.setId(501L);
+            return s;
+        });
+        when(passengerRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(1050L))
+                .thenAnswer(inv -> {
+                    BookingSegment s = new BookingSegment();
+                    s.setId(501L);
+                    s.setSegmentOrder(1);
+                    s.setFlight(flight);
+                    s.setFareClass(fc);
+                    s.setFareRule(rule);
+                    s.setFareAmountAtBooking(new BigDecimal("1490000.00"));
+                    s.setPromotionDiscountAmount(new BigDecimal("200000.00"));
+                    s.setCurrency("VND");
+                    return List.of(s);
+                });
+        when(passengerRepository.findByBookingIdOrderByIdAsc(1050L)).thenReturn(List.of());
+        when(seatHoldRepository.findByBookingIdOrderByIdAsc(1050L)).thenReturn(List.of());
+        when(bookingBaggageRepository.findByBookingIdOrderByIdAsc(1050L)).thenReturn(List.of());
+        when(userVoucherRepository.findByBookingId(1050L)).thenReturn(Optional.empty());
+
+        BookingRequest req = new BookingRequest(
+                "ONE_WAY",
+                List.of(new BookingRequest.SegmentItem(55L, 2L, 1)),
+                List.of(new BookingRequest.PassengerItem(
+                        "Nguyễn Văn An", "MALE", LocalDate.of(1990, 3, 12),
+                        "ADULT", "079190001234", "0901234567", "an.nguyen@example.com")),
+                null);
+
+        BookingDetailResponse res = service.create(1L, req);
+
+        assertThat(res.id()).isEqualTo(1050L);
+        assertThat(res.status()).isEqualTo("DRAFT");
+        verify(seatHoldService).expireBooking(org.mockito.ArgumentMatchers.eq(overdue), any(LocalDateTime.class));
+    }
+
+    @Test
+    @DisplayName("create: ném lỗi 1006 khi số lượng em bé INFANT vượt quá số người lớn")
+    void create_soEmBeVuotSoNguoiLon_nem1006() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L)));
 
         BookingRequest req = new BookingRequest(
@@ -198,6 +330,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("create: chặn tạo đơn trùng chuyến bay khi đang có đơn PENDING_PAYMENT (chống ôm ghế)")
     void create_daCoDonChoThanhToanCungChuyen_nem1006ChongOmGhe() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L)));
 
@@ -234,6 +367,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("getSelf: chặn truy cập đơn đặt vé của người dùng khác (chống IDOR — 1003)")
     void getSelf_truyCapBookingNguoiKhac_nem1003ChongIdor() {
         Booking otherUserBooking = new Booking();
         otherUserBooking.setId(1049L);
@@ -248,6 +382,40 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("startCheckout: bản nháp DRAFT chuyển PENDING_PAYMENT, đặt hạn 15 phút và idempotent")
+    void startCheckout_donNhapChuaCoHan_datHan15PhutVaIdempotent() {
+        Booking booking = new Booking();
+        booking.setId(1049L);
+        booking.setBookingCode("X7K2MP");
+        booking.setUser(user(1L));
+        booking.setStatus(BookingStatus.DRAFT);
+        booking.setTripType(TripType.ONE_WAY);
+        booking.setTotalAmount(new BigDecimal("1290000.00"));
+        booking.setCurrency("VND");
+
+        when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(1049L)).thenReturn(List.of());
+        when(passengerRepository.findByBookingIdOrderByIdAsc(1049L)).thenReturn(List.of());
+        when(seatHoldRepository.findByBookingIdOrderByIdAsc(1049L)).thenReturn(List.of());
+        when(bookingBaggageRepository.findByBookingIdOrderByIdAsc(1049L)).thenReturn(List.of());
+        when(userVoucherRepository.findByBookingId(1049L)).thenReturn(Optional.empty());
+
+        var first = service.startCheckout(1L, 1049L);
+
+        assertThat(first.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(first.paymentExpiresAt()).isNotNull();
+        assertThat(first.paymentExpiresInSeconds()).isPositive();
+        verify(bookingRepository).save(booking);
+
+        LocalDateTime fixedExpiry = booking.getPaymentExpiresAt();
+        var second = service.startCheckout(1L, 1049L);
+
+        assertThat(second.paymentExpiresAt()).isEqualTo(fixedExpiry);
+        verify(bookingRepository).save(booking);
+    }
+
+    @Test
+    @DisplayName("cancel: hủy đơn PENDING_PAYMENT giải phóng ghế, hủy vé, hoàn trả voucher và không tự hoàn tiền")
     void cancel_donPendingPayment_nhaGheHuyVeTraVoucherVaKhongTuHoanTien() {
         User u = user(1L);
         Booking booking = new Booking();
@@ -312,6 +480,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("cancel: từ chối hủy đơn đã ở trạng thái hết hạn EXPIRED (1006)")
     void cancel_donDaHetHan_nem1006VaKhongChoHuy() {
         Booking booking = new Booking();
         booking.setId(1049L);
@@ -326,6 +495,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("cancel: từ chối hủy đơn khi chuyến bay đã quá giờ khởi hành (1006)")
     void cancel_sauGioKhoiHanh_nem1006VaKhongChoHuy() {
         Booking booking = new Booking();
         booking.setId(1049L);
@@ -349,7 +519,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void cancel_confirmedDungHan_huyVeNhaGheVaGuiThongBaoChoKhachVaAdminKemLyDo() {
+    @DisplayName("cancel: hủy đơn CONFIRMED đúng hạn nhả ghế, hủy vé và gửi thông báo cho khách cùng nhân viên kèm lý do")
+    void cancel_confirmedDungHan_huyVeNhaGheVaGuiThongBaoKemLyDo() {
         User u = user(1L);
         Booking booking = new Booking();
         booking.setId(2050L);
@@ -410,7 +581,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void cancel_thieuLyDo_nemBusinessException() {
+    @DisplayName("cancel: bắt buộc nhập lý do hủy vé khi hủy đơn CONFIRMED")
+    void cancel_thieuLyDoHuyVe_nemBusinessException() {
         Booking booking = new Booking();
         booking.setId(1049L);
         booking.setBookingCode("X7K2MP");
@@ -433,7 +605,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void cancel_quaHanCoLyDo_vanNemBusinessException() {
+    @DisplayName("cancel: từ chối hủy đơn dù có lý do nếu chuyến bay đã khởi hành")
+    void cancel_quaGioKhoiHanhCoLyDo_nemBusinessException() {
         Booking booking = new Booking();
         booking.setId(1049L);
         booking.setBookingCode("X7K2MP");
@@ -456,6 +629,7 @@ class BookingServiceTest {
     }
 
     @Test
+    @DisplayName("create: kiểm tra đúng ngưỡng độ tuổi hành khách ADULT (>=12), CHILD (2-11), INFANT (<2)")
     void create_ngaySinhSaiDoTuoi_nemBusinessException() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L)));
 
@@ -524,7 +698,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void create_thayDoiGiaVe_donTruocGiuSnapshotDonSauTinhTheoGiaMoi() {
+    @DisplayName("create: đơn cũ giữ nguyên snapshot giá vé khi giá chuyến bay thay đổi ở đơn sau")
+    void create_thayDoiGiaVe_giuSnapshotDonCuVaTinhGiaMoiDonSau() {
         User user = user(1L);
         Flight flight = openFlight(55L, "VN165");
         FareClass fc = fareClass(2L, flight.getAirline());
@@ -579,7 +754,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void listSelf_macDinhSapXepCreatedAtGiamDan() {
+    @DisplayName("listSelf: mặc định sắp xếp danh sách đơn đặt vé theo createdAt giảm dần")
+    void listSelf_macDinh_sapXepCreatedAtGiamDan() {
         when(bookingRepository.findAll(
                 org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Booking>>any(),
                 any(org.springframework.data.domain.Pageable.class)))
@@ -598,7 +774,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void lookupPublic_saiEmail_nemResourceNotFound() {
+    @DisplayName("lookupPublic: sai email tra cứu PNR ném ResourceNotFoundException (1004)")
+    void lookupPublic_saiEmailTraCuu_nemResourceNotFound() {
         User u = user(1L);
         Booking booking = new Booking();
         booking.setId(1049L);

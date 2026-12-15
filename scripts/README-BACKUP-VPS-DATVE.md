@@ -47,7 +47,7 @@ DB_NAME=flightbooking DB_USER=flight ./scripts/backup-postgres.sh
 
 Chỉ sử dụng ví dụ trên nếu `DB_NAME` và `DB_USER` đúng với PostgreSQL đang chạy trên VPS.
 
-## 3. Cấu hình Cron chạy lúc 08:00 mỗi ngày
+## 3. Cấu hình Cron chạy mỗi 5 phút 1 lần
 
 Mở crontab của tài khoản đang chạy Docker. Nếu bạn đăng nhập bằng `root`, chạy:
 
@@ -55,17 +55,17 @@ Mở crontab của tài khoản đang chạy Docker. Nếu bạn đăng nhập b
 crontab -e
 ```
 
-Thêm nội dung:
+Thêm nội dung (hoặc sửa dòng cron cũ nếu đã tạo trước đó):
 
 ```cron
 CRON_TZ=Asia/Ho_Chi_Minh
-0 8 * * * cd /root/Datve && /root/Datve/scripts/backup-postgres.sh >> /var/log/vinafly-pg-backup.log 2>&1
+*/5 * * * * cd /root/Datve && /root/Datve/scripts/backup-postgres.sh >> /var/log/vinafly-pg-backup.log 2>&1
 ```
 
 Ý nghĩa:
 
 - `CRON_TZ=Asia/Ho_Chi_Minh`: sử dụng múi giờ Việt Nam.
-- `0 8 * * *`: chạy lúc 08:00 mỗi ngày.
+- `*/5 * * * *`: chạy định kỳ mỗi 5 phút 1 lần (phút 00, 05, 10, 15, ...).
 - `cd /root/Datve`: chuyển vào thư mục chứa Docker Compose trước khi chạy script.
 - `>> ... 2>&1`: ghi cả đầu ra thông thường và lỗi vào file log.
 
@@ -77,7 +77,7 @@ crontab -l
 
 ## 4. Kiểm tra kết quả chạy
 
-Có thể chạy script thủ công một lần để kiểm tra trước, không cần chờ đến 08:00:
+Có thể chạy script thủ công một lần để kiểm tra ngay, không cần chờ đến mốc 5 phút:
 
 ```bash
 cd /root/Datve
@@ -102,11 +102,16 @@ Nếu chưa có log, có thể Cron chưa chạy lần nào hoặc script chưa 
 systemctl status cron
 ```
 
-## 5. Chính sách giữ backup 7 ngày
+## 5. Chính sách giữ backup (tối đa 10 bản mới nhất)
 
-Tài liệu ban đầu đặt mục tiêu giữ backup trong 7 ngày. Tuy nhiên, README ban đầu không có nội dung của script nên chưa thể xác nhận script đã tự xóa file cũ hay chưa.
+Script `backup-postgres.sh` tự động giữ tối đa `MAX_BACKUPS` bản mới nhất (mặc định `10` bản, tương đương ~50 phút gần nhất khi chạy 5 phút/lần), tự xóa các bản cũ hơn ngay sau mỗi lần backup thành công và dùng `flock` để tránh 2 lần chạy chồng chéo nhau.
 
-Hãy kiểm tra `backup-postgres.sh` có bước xóa các file backup cũ hơn 7 ngày hay không. Nếu chưa có, cần bổ sung cơ chế dọn file cũ và kiểm tra kỹ mẫu tên file/thư mục trước khi bật tự động xóa.
+Nếu muốn thay đổi số lượng bản cần giữ (ví dụ giữ `20` bản), có thể truyền `MAX_BACKUPS` trực tiếp trong crontab:
+
+```cron
+CRON_TZ=Asia/Ho_Chi_Minh
+*/5 * * * * cd /root/Datve && MAX_BACKUPS=20 /root/Datve/scripts/backup-postgres.sh >> /var/log/vinafly-pg-backup.log 2>&1
+```
 
 ## 6. Khôi phục dữ liệu từ file backup
 
