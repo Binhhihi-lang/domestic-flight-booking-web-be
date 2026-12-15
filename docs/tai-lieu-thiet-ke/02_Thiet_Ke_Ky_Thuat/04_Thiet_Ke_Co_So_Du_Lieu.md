@@ -460,7 +460,7 @@
 | `order_code` | `VARCHAR(30)` | `NOT NULL, UNIQUE` | Mã đơn hàng dùng đối soát với cổng thanh toán |
 | `user_id` | `BIGINT` | `NOT NULL, FK → users.id` | Khách hàng (`CUSTOMER`) tạo đơn |
 | `trip_type` | `VARCHAR(20)` | `NOT NULL, CHECK IN ('ONE_WAY','ROUND_TRIP')` | Loại hành trình |
-| `status` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'PENDING_PAYMENT', CHECK IN ('PENDING_PAYMENT','CONFIRMED','CANCELLED','EXPIRED')` | Trạng thái đơn đặt vé |
+| `status` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'DRAFT', CHECK IN ('DRAFT','PENDING_PAYMENT','CONFIRMED','CANCELLED','EXPIRED')` | Trạng thái đơn đặt vé (`DRAFT` = bản nháp bước hành khách, chưa giữ ghế) |
 | `fare_amount` | `NUMERIC(12,2)` | `NOT NULL, CHECK (>= 0)` | Tổng giá vé gốc của mọi hành khách và chặng bay |
 | `promotion_discount_amount` | `NUMERIC(12,2)` | `NOT NULL, DEFAULT 0, CHECK (>= 0)` | Tổng số tiền giảm từ Khuyến mãi tự động |
 | `voucher_discount_amount` | `NUMERIC(12,2)` | `NOT NULL, DEFAULT 0, CHECK (>= 0)` | Số tiền giảm từ Voucher ví cá nhân |
@@ -468,7 +468,7 @@
 | `baggage_amount` | `NUMERIC(12,2)` | `NOT NULL, DEFAULT 0, CHECK (>= 0)` | Tổng tiền mua thêm hành lý ký gửi |
 | `total_amount` | `NUMERIC(12,2)` | `NOT NULL, CHECK (>= 0)` | Tổng số tiền khách phải thanh toán |
 | `currency` | `VARCHAR(3)` | `NOT NULL, DEFAULT 'VND'` | Đơn vị tiền tệ |
-| `payment_expires_at` | `TIMESTAMPTZ` | `NOT NULL` | Thời hạn thanh toán và giữ ghế (`created_at + 15 phút`) |
+| `payment_expires_at` | `TIMESTAMPTZ` | `NULL` | Thời hạn thanh toán và giữ ghế. `NULL` ở đơn nháp bước hành khách; đặt `lúc giữ ghế đầu tiên + 15 phút` (hoặc `POST /api/bookings/{id}/checkout`) |
 | `cancelled_at` | `TIMESTAMPTZ` | `NULL` | Thời điểm hủy đơn |
 | `cancel_reason` | `VARCHAR(255)` | `NULL` | Lý do hủy đơn |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | Thời điểm tạo / cập nhật |

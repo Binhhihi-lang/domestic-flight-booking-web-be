@@ -142,7 +142,8 @@ public class DashboardService {
             }
         }
 
-        long bookingsToday = bookingRepository.countByCreatedAtBetween(startOfToday, endOfToday);
+        long bookingsToday = bookingRepository.countByCreatedAtBetweenAndStatusNot(
+                startOfToday, endOfToday, BookingStatus.DRAFT);
         long pendingPaymentToday = bookingRepository.countByStatusAndCreatedAtBetween(
                 BookingStatus.PENDING_PAYMENT, startOfToday, endOfToday);
         long confirmedToday = bookingRepository.countByStatusAndCreatedAtBetween(
@@ -209,7 +210,10 @@ public class DashboardService {
         boolean hasDateFilter = fromDate != null || toDate != null || (days != null && days > 0);
         boolean hasSegmentFilter = airlineId != null || routeFilter != null;
 
-        List<Booking> allBookings = bookingRepository.findAll();
+        // Bản nháp DRAFT không phải đơn đặt chỗ thật: loại khỏi mọi thống kê doanh thu/trạng thái.
+        List<Booking> allBookings = bookingRepository.findAll().stream()
+                .filter(b -> b.getStatus() != BookingStatus.DRAFT)
+                .toList();
         List<Long> allBookingIds = allBookings.stream()
                 .map(Booking::getId)
                 .filter(id -> id != null)
@@ -490,7 +494,7 @@ public class DashboardService {
         return result;
     }
 
-    /** Thống kê đơn đặt chỗ theo ĐÚNG 4 trạng thái thật trong enum BookingStatus. */
+    /** Thống kê đơn đặt chỗ theo 4 trạng thái nghiệp vụ (bản nháp DRAFT đã bị loại từ nguồn). */
     private List<OverviewDashboardResponse.BookingStatusCountItem> buildBookingsByStatus(List<Booking> bookings) {
         Map<BookingStatus, Long> counts = new EnumMap<>(BookingStatus.class);
         for (Booking b : bookings) {

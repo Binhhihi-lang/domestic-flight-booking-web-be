@@ -42,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -122,9 +123,41 @@ class SeatHoldServiceTest {
         assertThat(res.seatCode()).isEqualTo("7A");
         assertThat(res.surchargeAtBooking()).isEqualByComparingTo("70000.00");
         assertThat(res.status()).isEqualTo("HOLD");
+        // Đồng hồ 15 phút CHỈ bắt đầu ở lần giữ ghế đầu tiên, không bắt đầu từ lúc tạo đơn nháp
         assertThat(booking.getPaymentExpiresAt()).isAfter(LocalDateTime.now().plusMinutes(14));
         assertThat(booking.getPaymentExpiresAt()).isBefore(LocalDateTime.now().plusMinutes(16));
+        verify(bookingRepository, atLeastOnce()).save(booking);
         verify(seatInventoryService).hold(900L);
+    }
+
+    @Test
+    @DisplayName("hold: bản nháp DRAFT được chuyển PENDING_PAYMENT và bắt đầu đồng hồ 15 phút")
+    void hold_banNhapDraft_chuyenPendingVaBatDauDongHo() {
+        Booking booking = booking(100L, 1L);
+        booking.setStatus(BookingStatus.DRAFT);
+        Passenger passenger = passenger(200L, booking, PassengerType.ADULT);
+        Flight flight = flight(55L, "VN165");
+        BookingSegment segment = segment(booking, flight, SeatClass.ECONOMY);
+        FlightSeat seat = flightSeat(900L, flight, "7A", SeatClass.ECONOMY, BigDecimal.ZERO);
+
+        when(bookingRepository.findWithUserById(100L)).thenReturn(Optional.of(booking));
+        when(passengerRepository.findById(200L)).thenReturn(Optional.of(passenger));
+        when(flightSeatRepository.findWithDetailsById(900L)).thenReturn(Optional.of(seat));
+        when(bookingSegmentRepository.findByBookingIdOrderBySegmentOrderAsc(100L)).thenReturn(List.of(segment));
+        when(seatHoldRepository.findByBookingIdAndStatusIn(any(), any())).thenReturn(List.of());
+        when(seatInventoryService.hold(900L)).thenReturn(true);
+        when(seatHoldRepository.saveAndFlush(any(SeatHold.class))).thenAnswer(inv -> {
+            SeatHold sh = inv.getArgument(0);
+            sh.setId(300L);
+            return sh;
+        });
+        when(pricingService.computeTotal(any())).thenReturn(new BigDecimal("1270000.00"));
+
+        service.hold(1L, 100L, 200L, 900L);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+        assertThat(booking.getPaymentExpiresAt()).isAfter(LocalDateTime.now().plusMinutes(14));
+        verify(bookingRepository, atLeastOnce()).save(booking);
     }
 
     @Test
@@ -249,6 +282,30 @@ class SeatHoldServiceTest {
     }
 
     @Test
+    @DisplayName("releaseExpired: bản nháp DRAFT bỏ dở quá 24 giờ chuyển EXPIRED và giữ lịch sử")
+    void releaseExpired_banNhapBoDoQua24Gio_chuyenExpired() {
+        Booking staleDraft = booking(103L, 1L);
+        staleDraft.setStatus(BookingStatus.DRAFT);
+        staleDraft.setUpdatedAt(LocalDateTime.now().minusHours(25));
+
+        when(bookingRepository.findByStatusAndPaymentExpiresAtBefore(any(), any())).thenReturn(List.of());
+        when(bookingRepository.findByStatusAndUpdatedAtBefore(any(), any()))
+                .thenReturn(List.of(staleDraft));
+        when(seatHoldRepository.findByBookingIdAndStatusIn(103L, List.of(SeatHoldStatus.HOLD)))
+                .thenReturn(List.of());
+        when(userVoucherRepository.findByBookingId(103L)).thenReturn(Optional.empty());
+        when(seatHoldRepository.findByStatusAndHoldExpiresAtBefore(any(), any())).thenReturn(List.of());
+
+        int released = service.releaseExpired();
+
+        assertThat(released).isZero();
+        assertThat(staleDraft.getStatus()).isEqualTo(BookingStatus.EXPIRED);
+        assertThat(staleDraft.getCancelReason()).contains("Bỏ dở");
+        verify(bookingRepository).save(staleDraft);
+        verify(notificationService, never()).notify(any(), any(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
     @DisplayName("hold: từ chối khi đơn PENDING_PAYMENT đã quá hạn 15 phút")
     void hold_donDaQuaHan15Phut_nemBusinessException() {
         Booking expiredBooking = booking(102L, 1L);
@@ -301,7 +358,6 @@ class SeatHoldServiceTest {
         b.setBookingCode("X7K2MP");
         b.setUser(u);
         b.setStatus(BookingStatus.PENDING_PAYMENT);
-        b.setPaymentExpiresAt(LocalDateTime.now().plusMinutes(15));
         return b;
     }
 

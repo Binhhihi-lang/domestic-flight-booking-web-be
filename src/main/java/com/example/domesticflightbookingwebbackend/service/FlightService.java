@@ -7,6 +7,7 @@ import com.example.domesticflightbookingwebbackend.dto.request.flight.FlightRequ
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightDetailResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.FlightSearchResult;
+import com.example.domesticflightbookingwebbackend.dto.response.flight.PopularRouteResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.PricedFareResponse;
 import com.example.domesticflightbookingwebbackend.dto.response.flight.RouteDurationResponse;
 import java.time.Duration;
@@ -46,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -162,6 +164,35 @@ public class FlightService {
             }
         }
         return results;
+    }
+
+    /**
+     * Tổng hợp tuyến bay phổ biến cho trang chủ ({@code GET /api/public/flights/popular-routes}).
+     * Chỉ tính các chuyến {@code OPEN}, chưa hủy, khởi hành trong {@code days} ngày tới và có dòng
+     * giá còn hiệu lực; giá trả về là {@code base_fare + tax_fee} thấp nhất của tuyến.
+     *
+     * @param limit số tuyến trả về (1–20)
+     * @param days  khoảng ngày nhìn trước (1–90)
+     */
+    @Transactional(readOnly = true)
+    public List<PopularRouteResponse> getPopularRoutes(int limit, int days) {
+        int safeLimit = Math.min(Math.max(limit, 1), 20);
+        int safeDays = Math.min(Math.max(days, 1), 90);
+        LocalDateTime now = LocalDateTime.now();
+        List<Object[]> rows = flightRepository.findPopularRoutes(
+                now, now.plusDays(safeDays), now.minusDays(30), safeLimit);
+        return rows.stream()
+                .map(row -> new PopularRouteResponse(
+                        (String) row[0],
+                        (String) row[1],
+                        (String) row[2],
+                        (String) row[3],
+                        (String) row[4],
+                        (BigDecimal) row[5],
+                        ((Number) row[6]).longValue(),
+                        ((Number) row[7]).longValue(),
+                        row[8] == null ? null : ((Number) row[8]).intValue()))
+                .toList();
     }
 
     /** Danh sách chuyến bay công khai cho khách (chỉ chuyến OPEN và chưa hủy). */
@@ -668,6 +699,10 @@ public class FlightService {
         List<FlightDetailResponse.FlightPassengerItem> result = new ArrayList<>();
         for (var seg : segments) {
             var b = seg.getBooking();
+            // Bản nháp DRAFT chưa phải đơn đặt chỗ thật -> không hiện trong danh sách hành khách chuyến bay.
+            if (b == null || b.getStatus() == com.example.domesticflightbookingwebbackend.entity.BookingStatus.DRAFT) {
+                continue;
+            }
             String orderCode = b.getOrderCode() != null && !b.getOrderCode().isBlank()
                     ? b.getOrderCode()
                     : "DH-" + b.getId();
@@ -1025,7 +1060,9 @@ public class FlightService {
         java.util.Set<Long> notifiedBookingIds = new java.util.HashSet<>();
         for (var seg : segments) {
             var booking = seg.getBooking();
-            if (booking == null || booking.getUser() == null) {
+            if (booking == null || booking.getUser() == null
+                    || booking.getStatus() == com.example.domesticflightbookingwebbackend.entity.BookingStatus.DRAFT) {
+                // Bản nháp DRAFT không phải đơn thật -> không gửi thông báo thay đổi/hủy chuyến.
                 continue;
             }
             if (booking.getId() != null && !notifiedBookingIds.add(booking.getId())) {

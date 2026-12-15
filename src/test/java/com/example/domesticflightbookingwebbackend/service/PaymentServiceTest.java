@@ -11,6 +11,7 @@ import com.example.domesticflightbookingwebbackend.entity.User;
 import com.example.domesticflightbookingwebbackend.entity.UserVoucher;
 import com.example.domesticflightbookingwebbackend.entity.UserVoucherStatus;
 import com.example.domesticflightbookingwebbackend.exception.AppException;
+import com.example.domesticflightbookingwebbackend.exception.BusinessException;
 import com.example.domesticflightbookingwebbackend.exception.ErrorCode;
 import com.example.domesticflightbookingwebbackend.repository.BookingRepository;
 import com.example.domesticflightbookingwebbackend.repository.PaymentRepository;
@@ -89,6 +90,33 @@ class PaymentServiceTest {
                 .isInstanceOf(AppException.class)
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(ErrorCode.ACCESS_DENIED);
+    }
+
+    @Test
+    @DisplayName("create: từ chối thanh toán bản nháp DRAFT (chưa xác nhận giữ chỗ)")
+    void create_banNhapDraft_nemBusinessException() {
+        Booking booking = pendingBooking(1049L, 1L);
+        booking.setStatus(BookingStatus.DRAFT);
+        booking.setPaymentExpiresAt(null);
+        when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
+
+        assertThatThrownBy(() -> service.create(1L, 1049L, new PaymentRequest("VNPAY", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chưa xác nhận giữ chỗ");
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    @DisplayName("create: từ chối thanh toán đơn nháp chưa giữ chỗ (payment_expires_at = NULL)")
+    void create_donNhapChuaGiuCho_nemBusinessException() {
+        Booking booking = pendingBooking(1049L, 1L);
+        booking.setPaymentExpiresAt(null);
+        when(bookingRepository.findWithUserById(1049L)).thenReturn(Optional.of(booking));
+
+        assertThatThrownBy(() -> service.create(1L, 1049L, new PaymentRequest("VNPAY", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chưa giữ chỗ");
+        verify(paymentRepository, never()).save(any(Payment.class));
     }
 
     @Test

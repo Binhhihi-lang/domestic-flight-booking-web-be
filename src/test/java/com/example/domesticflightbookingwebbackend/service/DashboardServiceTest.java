@@ -75,7 +75,7 @@ class DashboardServiceTest {
 
         when(flightRepository.findFlightsInWindow(any(), any())).thenReturn(List.of(f1, f2));
         when(flightSeatRepository.countSeatsByFlightIdsAndStatus(any())).thenReturn(List.of());
-        when(bookingRepository.countByCreatedAtBetween(any(), any())).thenReturn(15L);
+        when(bookingRepository.countByCreatedAtBetweenAndStatusNot(any(), any(), any())).thenReturn(15L);
         when(bookingRepository.countByStatusAndCreatedAtBetween(any(), any(), any())).thenReturn(5L);
         when(passengerRepository.count()).thenReturn(32L);
 

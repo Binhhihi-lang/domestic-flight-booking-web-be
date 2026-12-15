@@ -343,6 +343,7 @@ class FlightServiceTest {
         var booking = new com.example.domesticflightbookingwebbackend.entity.Booking();
         booking.setId(1049L);
         booking.setUser(customer);
+        booking.setStatus(com.example.domesticflightbookingwebbackend.entity.BookingStatus.PENDING_PAYMENT);
         var seg = new com.example.domesticflightbookingwebbackend.entity.BookingSegment();
         seg.setBooking(booking);
         seg.setFlight(flight);
@@ -976,6 +977,30 @@ class FlightServiceTest {
         assertThat(page.items().get(0).availableSeats()).isEqualTo(124);
         assertThat(page.items().get(1).seatCapacity()).isEqualTo(180);
         assertThat(page.items().get(1).availableSeats()).isEqualTo(180);
+    }
+
+    @Test
+    @DisplayName("getPopularRoutes: map đúng dữ liệu tổng hợp và giới hạn limit/days hợp lệ")
+    void getPopularRoutes_mapDuLieuVaGioiHanThamSo() {
+        when(flightRepository.findPopularRoutes(any(), any(), any(), anyInt())).thenReturn(List.<Object[]>of(
+                new Object[]{
+                        "HAN", "Hà Nội", "SGN", "TP. Hồ Chí Minh",
+                        "https://images.unsplash.com/sgn", new BigDecimal("1270000.00"),
+                        181L, 5L, 125
+                }));
+
+        var routes = service.getPopularRoutes(4, 30);
+        assertThat(routes).hasSize(1);
+        assertThat(routes.get(0).departureAirportCode()).isEqualTo("HAN");
+        assertThat(routes.get(0).arrivalCityName()).isEqualTo("TP. Hồ Chí Minh");
+        assertThat(routes.get(0).lowestAdultPrice()).isEqualByComparingTo("1270000");
+        assertThat(routes.get(0).flightCount()).isEqualTo(181);
+        assertThat(routes.get(0).airlineCount()).isEqualTo(5);
+        assertThat(routes.get(0).durationMinutes()).isEqualTo(125);
+
+        // Tham số vượt ngưỡng bị kẹp: limit 1–20, days 1–90
+        service.getPopularRoutes(100, 1000);
+        verify(flightRepository).findPopularRoutes(any(), any(), any(), org.mockito.ArgumentMatchers.eq(20));
     }
 
     private Flight existingFlight(Long id, String number) {

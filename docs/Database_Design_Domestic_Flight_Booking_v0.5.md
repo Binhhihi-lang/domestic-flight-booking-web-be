@@ -673,7 +673,7 @@ Dữ liệu danh mục do ADMIN quản lý ở Phase 1: hãng bay, thành phố,
 | **order_code (V19)** | **VARCHAR(30)** | **NOT NULL, UNIQUE (`ux_bookings_order_code`)** | **Mã đơn hàng chống đoán ID tuần tự (dạng `DH` + timestamp mili-giây)** |
 | user_id | BIGINT | NOT NULL, FK → users.id | CUSTOMER tạo booking |
 | trip_type | VARCHAR(20) | NOT NULL, CHECK IN (ONE_WAY, ROUND_TRIP) | Loại hành trình |
-| status | VARCHAR(20) | NOT NULL, DEFAULT PENDING_PAYMENT, CHECK IN (PENDING_PAYMENT, CONFIRMED, CANCELLED, EXPIRED) | Trạng thái booking |
+| status | VARCHAR(20) | NOT NULL, DEFAULT DRAFT, CHECK IN (DRAFT, PENDING_PAYMENT, CONFIRMED, CANCELLED, EXPIRED) | Trạng thái booking: `DRAFT` = bản nháp ở bước hành khách (chưa giữ ghế, chưa chạy đồng hồ 15 phút) |
 | fare_amount | NUMERIC(12,2) | NOT NULL, CHECK ≥ 0 | Tổng giá vé gốc của mọi hành khách và mọi chặng (trước giảm) |
 | promotion_discount_amount | NUMERIC(12,2) | NOT NULL, DEFAULT 0, CHECK ≥ 0 | Tổng tiền giảm do khuyến mãi |
 | voucher_discount_amount | NUMERIC(12,2) | NOT NULL, DEFAULT 0, CHECK ≥ 0 | Tiền giảm do voucher |
@@ -681,7 +681,7 @@ Dữ liệu danh mục do ADMIN quản lý ở Phase 1: hãng bay, thành phố,
 | baggage_amount | NUMERIC(12,2) | NOT NULL, DEFAULT 0, CHECK ≥ 0 | Tổng tiền hành lý mua thêm |
 | total_amount | NUMERIC(12,2) | NOT NULL, CHECK ≥ 0 | Số tiền khách phải trả |
 | currency | VARCHAR(3) | NOT NULL, DEFAULT VND | Loại tiền |
-| payment_expires_at | TIMESTAMPTZ | NOT NULL | Hạn thanh toán / giữ ghế (lúc tạo + 15 phút) |
+| payment_expires_at | TIMESTAMPTZ | NULL | Hạn thanh toán / giữ ghế. `NULL` khi đơn còn là bản nháp ở bước hành khách; đặt `now() + 15 phút` ở lần giữ ghế đầu tiên hoặc `POST /api/bookings/{id}/checkout` (V33) |
 | cancelled_at | TIMESTAMPTZ | NULL | Thời điểm khách hủy |
 | cancel_reason | VARCHAR(255) | NULL | Lý do hủy |
 | ~~applied_refund_percent~~ | ~~NUMERIC(5,2)~~ | **BỎ 15/10/2026** | ~~Phần trăm hoàn đã áp dụng lúc hủy~~ — hệ thống không tự tính hoàn tiền nữa |
